@@ -30,3 +30,5 @@ Audio Unit and VST3 · macOS 11+ · Apple Silicon and Intel.
 **Compare – Reference comparison.** Load up to 12 reference tracks, switch instantly at matched loudness, loop sections, align other versions of your song sample-accurately and see where your mix differs in tonal balance, stereo width and punch. CompareSend adds before/after comparison of any plug-in chain.
 
 _Made by Sebastian Pedalino · built with Claude by Anthropic._
+
+**Fix Hum – Hum removal.** Gets rid of mains hum and buzz without dulling the recording: it finds out whether the hum is 50 or 60 Hz, follows the slow drift of the mains frequency and places very narrow notches on the hum and up to 40 of its harmonics. Listen to only what is removed, protect notes that sit on a hum line, or switch to linear phase for mastering. Zero latency by default and almost no CPU.

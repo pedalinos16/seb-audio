@@ -41,6 +41,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
     <div><b>Rider</b>Automatic vocal leveler with automation write</div>
     <div><b>Compare + CompareSend</b>Reference-track comparison</div>
     <div><b>Hours</b>Project time tracking</div>
+    <div><b>Fix Hum</b>Tracked 50/60 Hz hum removal (repair suite “Fix”)</div>
   </div>
 </section>
 
@@ -48,7 +49,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <ol class="toc">
   <li>Getting started (installation, common controls)</li>
   <li>PEQ – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
-  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li>
+  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li><li>Fix Hum – Hum removal</li>
   <li>Factory presets</li><li>Technical data &amp; support</li>
 </ol>
 
@@ -321,6 +322,30 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 </table>
 <div class="note">Hours does not process audio: the signal passes through unchanged, with zero latency.</div>
 
+<!-- ================================================================== Fix Hum -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Hum – Hum removal</h2>
+<p class="tag">Removes mains hum and buzz (50 or 60 Hz and up to 40 harmonics) that follows the slow drift of the mains frequency. First module of the repair suite “Fix”.</p>
+<img class="shot" src="../v2/fixhum.png">
+<h3>Quick start</h3>
+<ul>
+<li>Insert Fix Hum on the track with hum and leave <b>AUTO</b> on: within one to two seconds the display shows <b>50 Hz FAMILY</b> or <b>60 Hz FAMILY</b>, the tracked frequency and <b>LOCKED</b>.</li>
+<li>Raise <b>LINES</b> until the buzz is gone (listen to quiet passages), then lower <b>HARMONICS</b> and <b>FUNDAMENTAL</b> as far as the hum stays inaudible – less reduction keeps more of the signal.</li>
+<li>Click the <b>headphones</b> (output removed only) to hear exactly what is taken out: it should be hum, not your voice or instrument.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Display</td><td>Input spectrum (grey), output (amber), a marker on every hum line with the reduction currently applied (red bar from the top). With PROTECT MUSIC, lines left alone are marked green.</td></tr>
+<tr><td>Fundamental</td><td>Reduction at 50 / 60 Hz (0–60 dB).</td></tr>
+<tr><td>Harmonics</td><td>Reduction at the 2nd harmonic (0–60 dB); higher harmonics follow the <b>Slope</b> (dB per octave of harmonic number; positive = less reduction up high).</td></tr>
+<tr><td>Q</td><td>Notch sharpness at the fundamental. Higher = narrower notches, less effect on the music, but more sensitive to fast frequency changes. Notches get relatively narrower on higher harmonics.</td></tr>
+<tr><td>Lines</td><td>Number of hum lines removed (1–40), fundamental included.</td></tr>
+<tr><td>Hum frequency</td><td><b>AUTO</b> detects 50 or 60 Hz and tracks drift; <b>50 Hz</b> / <b>60 Hz</b> fix the family (still tracked); <b>MANUAL</b> sets an exact frequency (40–70 Hz, no tracking) – for transfers from tape or film running off speed.</td></tr>
+<tr><td>Protect music</td><td>Leaves lines alone that carry no steady hum, e.g. while a sung note or a bass note sits on a hum line. Off by default: it removes less hum (about 10–20 dB instead of 30–40 dB on typical material) in exchange for less effect on the music.</td></tr>
+<tr><td>Linear phase</td><td>No phase shift around the notches (latency ≈ 0.7 s, reported to the host; notches at least ≈ 6 Hz wide). For mastering and when the phase of the low end matters. When the DAW bounces offline, the filter is recalculated in step with the audio.</td></tr>
+</table>
+<div class="note">Measured on speech and music with added hum 10 dB below the signal: 30–40 dB hum reduction at the default settings (median 34 dB), zero latency, about 1.5 % of one CPU core for 40 lines in stereo.</div>
+
 <!-- ================================================================== Tech -->
 <h2>Technical data &amp; support</h2>
 <table>
@@ -329,7 +354,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>System</td><td>macOS 11 or later</td></tr>
 <tr><td>Sample rates</td><td>44.1–192 kHz</td></tr>
 <tr><td>Channels</td><td>Mono and stereo; side-chain input on PEQ, Ess, Calm, Bands, Press, Rider and Compare</td></tr>
-<tr><td>Latency</td><td>Reported to the host in every mode; zero-latency modes available in PEQ, Ess, Calm, Bands, Press and Rider</td></tr>
+<tr><td>Latency</td><td>Reported to the host in every mode; zero-latency modes available in PEQ, Ess, Calm, Bands, Press, Rider and Fix Hum</td></tr>
 <tr><td>Precision</td><td>64-bit internal processing; settings and window size are stored with the session</td></tr>
 </table>
 <h3>Plug-in IDs (manufacturer “Seb Audio”, code SbAu)</h3>
@@ -340,6 +365,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Calm</td><td>Clm1</td><td>Compare</td><td>Cmp1</td></tr>
 <tr><td>Bands</td><td>Bnd1</td><td>CompareSend</td><td>CmpS</td></tr>
 <tr><td>Ceiling</td><td>Cei1</td><td>Hours</td><td>Hrs1</td></tr>
+<tr><td>Fix Hum</td><td>FxHm</td><td></td><td></td></tr>
 </table>
 <h3>Troubleshooting</h3>
 <ul>

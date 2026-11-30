@@ -1,3 +1,9 @@
+# Seb Audio 2.1 (in preparation)
+
+- **Fix Hum** (new, first module of the repair suite “Fix”) – removes 50 / 60 Hz mains hum and up to 40 harmonics, detects the
+  mains frequency and follows its drift, zero-latency notches or linear phase, “protect music”, output-removed-only listening,
+  11 presets. Measured on speech and music: 30–40 dB hum reduction at the default settings.
+
 # Seb Audio 2.0
 
 First public release: ten plug-ins in Audio Unit and VST3 format for macOS (universal: Apple Silicon + Intel).

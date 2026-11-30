@@ -1,0 +1,92 @@
+// fix-cli: runs the Fix modules offline on WAV files (for evaluation and listening examples).
+//   fix-cli hum <in.wav> <out.wav> [--base auto|50|60|<Hz>] [--harmonics N] [--fundamental dB] [--harmonics-db dB]
+//                                  [--slope dB/oct] [--q Q] [--protect] [--linear] [--delta]
+//                                  [--also truth.wav --also-out truth_out.wav]   (evaluation: filter a ground truth alike, mono)
+// The output is latency-compensated (same length and alignment as the input). A JSON status line goes to stdout.
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <thread>
+#include "HumEngine.h"
+#include "Wav.h"
+
+using namespace fixcli;
+
+static int usage() {
+    std::cerr << "usage: fix-cli hum <in.wav> <out.wav> [--base auto|50|60|<Hz>] [--harmonics N] [--fundamental dB]\n"
+                 "                    [--harmonics-db dB] [--slope dB/oct] [--q Q] [--protect] [--linear] [--delta]\n";
+    return 2;
+}
+
+static int runHum(const Audio& in, Audio& out, const std::map<std::string, std::string>& opt) {
+    fixhum::Params p;
+    auto num = [&](const char* k, double def) { auto it = opt.find(k); return it == opt.end() ? def : std::atof(it->second.c_str()); };
+    if (auto it = opt.find("base"); it != opt.end()) {
+        if (it->second == "50") p.base = fixhum::Base::Hz50; else if (it->second == "60") p.base = fixhum::Base::Hz60;
+        else if (it->second != "auto") { p.base = fixhum::Base::Manual; p.manualHz = std::atof(it->second.c_str()); }
+    }
+    p.harmonics = int(num("harmonics", p.harmonics)); p.fundamentalDb = num("fundamental", p.fundamentalDb); p.harmonicsDb = num("harmonics-db", p.harmonicsDb);
+    p.slopeDbPerOct = num("slope", p.slopeDbPerOct); p.q = num("q", p.q);
+    p.protect = opt.count("protect") > 0; p.linearPhase = opt.count("linear") > 0; p.deltaOnly = opt.count("delta") > 0;
+    // --also <truth.wav> <truth_out.wav>: a ground-truth signal (e.g. the hum alone) is filtered exactly like the input
+    // (mono mix of both; the analysis sees only the input), so the hum residual and the signal damage are measured exactly
+    Audio work = in, truth;
+    const bool also = opt.count("also") > 0;
+    if (also) {
+        truth = readWav(opt.at("also"));
+        auto mono = [](const Audio& a) { std::vector<double> m(a.frames(), 0.0); for (auto& c : a.ch) for (size_t i = 0; i < m.size(); ++i) m[i] += c[i] / double(a.ch.size()); return m; };
+        work.ch = { mono(in), mono(truth) }; work.ch[1].resize(work.ch[0].size(), 0.0);
+    }
+    const Audio& src = work;
+    const int nch = int(std::min<size_t>(2, src.ch.size())), block = 512;
+    fixhum::HumEngine e; e.setNonRealtime(true); e.setParams(p); e.prepare(in.rate, block, nch); e.setParams(p); e.reset();
+    if (also) e.setAnalysisChannels(1);
+    const int L = e.latencySamples(); const size_t n = in.frames(), total = n + size_t(L);
+    out.rate = in.rate; out.ch.assign(size_t(nch), std::vector<double>(n));
+    std::vector<std::vector<double>> buf(static_cast<size_t>(nch), std::vector<double>(static_cast<size_t>(block)));
+    const auto t0 = std::chrono::steady_clock::now();
+    for (size_t s = 0; s < total; s += size_t(block)) {
+        const int m = int(std::min<size_t>(size_t(block), total - s));
+        double* ptr[2] {};
+        for (int c = 0; c < nch; ++c) {
+            for (int i = 0; i < m; ++i) buf[size_t(c)][size_t(i)] = s + size_t(i) < n ? src.ch[size_t(c)][s + size_t(i)] : 0.0;
+            ptr[c] = buf[size_t(c)].data();
+        }
+        e.process(ptr, nch, m);
+        if (opt.count("trace") && (s / size_t(block)) % 47 == 0) {   // ~0.5 s status trace on stderr
+            const auto st = e.status();
+            std::fprintf(stderr, "t %6.2f f %.3f fam %d locked %d prom %5.1f applied", double(s) / in.rate, st.frequency, st.family, int(st.locked), st.prominenceDb);
+            for (int k = 0; k < std::min(p.harmonics, 12); ++k) std::fprintf(stderr, " %4.1f", st.appliedDb[size_t(k)]);
+            std::fprintf(stderr, "\n");
+        }
+        for (int c = 0; c < nch; ++c)
+            for (int i = 0; i < m; ++i) { const long o = long(s) + i - L; if (o >= 0 && size_t(o) < n) out.ch[size_t(c)][size_t(o)] = buf[size_t(c)][size_t(i)]; }
+    }
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (also) { Audio t; t.rate = in.rate; t.ch = { out.ch[1] }; writeWav(opt.at("also-out"), t); out.ch.resize(1); }
+    const auto st = e.status();
+    std::printf("{\"module\":\"hum\",\"family\":%d,\"frequency\":%.3f,\"locked\":%s,\"prominence_db\":%.1f,\"latency\":%d,\"realtime_factor\":%.1f,\"applied_db\":[",
+                st.family, st.frequency, st.locked ? "true" : "false", st.prominenceDb, L, (double(n) / in.rate) / std::max(1e-9, sec));
+    for (int k = 0; k < p.harmonics; ++k) std::printf("%s%.1f", k ? "," : "", st.appliedDb[size_t(k)]);
+    std::printf("]}\n");
+    return 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc < 4) return usage();
+    const std::string mod = argv[1];
+    std::map<std::string, std::string> opt;
+    for (int i = 4; i < argc; ++i) {
+        std::string a = argv[i]; if (a.rfind("--", 0) != 0) return usage(); a = a.substr(2);
+        if (i + 1 < argc && std::string(argv[i + 1]).rfind("--", 0) != 0) opt[a] = argv[++i]; else opt[a] = "1";
+    }
+    try {
+        const Audio in = readWav(argv[2]); Audio out;
+        int rc = 0;
+        if (mod == "hum") rc = runHum(in, out, opt);
+        else return usage();
+        if (rc == 0) writeWav(argv[3], out);
+        return rc;
+    } catch (const std::exception& ex) { std::cerr << "fix-cli: " << ex.what() << "\n"; return 1; }
+}

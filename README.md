@@ -15,6 +15,7 @@ Nine free, open-source audio plug-ins for mixing and mastering – Audio Unit an
 | **Rider** | Automatic vocal leveler with music side chain and automation write / read |
 | **Compare** + **CompareSend** | Reference-track comparison with level match, alignment, loops and tonal analysis |
 | **Hours** | Project time tracking – counts real work only, tasks, hourly rate, budget, CSV / report export, zero CPU |
+| **Fix Hum** | Hum removal (repair suite “Fix”) – detects and tracks 50 / 60 Hz hum, up to 40 harmonics, zero latency or linear phase, protect music |
 
 102 factory presets (vocals, drums, guitar, bass, keys, mix bus, mastering) are included.
 Screenshots of every plug-in: [`docs/v2`](docs/v2). Manual: [`docs/release/SebAudio-Manual.pdf`](docs/release/SebAudio-Manual.pdf).
