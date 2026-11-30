@@ -14,6 +14,7 @@ Nine free, open-source audio plug-ins for mixing and mastering – Audio Unit an
 | **Press** | Compressor with 14 styles, character saturation, lookahead and side-chain EQ |
 | **Rider** | Automatic vocal leveler with music side chain and automation write / read |
 | **Compare** + **CompareSend** | Reference-track comparison with level match, alignment, loops and tonal analysis |
+| **Hours** | Project time tracking – counts real work only, tasks, hourly rate, budget, CSV / report export, zero CPU |
 
 102 factory presets (vocals, drums, guitar, bass, keys, mix bus, mastering) are included.
 Screenshots of every plug-in: [`docs/v2`](docs/v2). Manual: [`docs/release/SebAudio-Manual.pdf`](docs/release/SebAudio-Manual.pdf).

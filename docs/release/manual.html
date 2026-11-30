@@ -30,7 +30,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
   <div class="brand">SEB AUDIO</div>
   <h1>User Manual</h1>
   <div class="by">Version 2.0</div>
-  <p>Nine audio plug-ins for mixing and mastering, in Audio Unit and VST3 format for macOS.</p>
+  <p>Ten plug-ins for mixing, mastering and studio work, in Audio Unit and VST3 format for macOS.</p>
   <div class="grid">
     <div><b>PEQ</b>24-band dynamic parametric EQ</div>
     <div><b>Ess</b>De-esser with spectral processing</div>
@@ -40,6 +40,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
     <div><b>Press</b>Compressor with 14 styles and side-chain EQ</div>
     <div><b>Rider</b>Automatic vocal leveler with automation write</div>
     <div><b>Compare + CompareSend</b>Reference-track comparison</div>
+    <div><b>Hours</b>Project time tracking</div>
   </div>
 </section>
 
@@ -47,7 +48,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <ol class="toc">
   <li>Getting started (installation, common controls)</li>
   <li>PEQ – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
-  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li>
+  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li>
   <li>Factory presets</li><li>Technical data &amp; support</li>
 </ol>
 
@@ -296,6 +297,30 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Rider</td><td><b>Vocal</b>: Pop Lead, Ballad, Rap / Fast, Rock / Dense Mix, Backing Vocals, Gentle Touch-Up<br><b>Speech</b>: Podcast, Voice-Over</td></tr>
 </table>
 
+<!-- ================================================================== Hours -->
+<h2><span class="sig" style="background:#ff8fcf"></span>Hours – Project time</h2>
+<p class="tag">Knows how long you really worked on a project – automatically, without using any CPU.</p>
+<img class="shot" src="../v2/hours.png">
+<h3>How it counts</h3>
+<ul>
+<li>Insert <b>one</b> Hours on any track (e.g. the master bus). It counts while your DAW is the <b>front application</b> and you use mouse or keyboard, and always while the DAW <b>plays or records</b>.</li>
+<li>No input for the <b>idle time</b> (status bar, default 3 min) or another app in front → it stops by itself (LED amber). <b>COUNT IN BACKGROUND</b> keeps counting while you work in another app.</li>
+<li><b>PAUSE</b> stops counting completely. <b>−5 MIN / +5 MIN</b> correct the time of the current task (shown in pink in the log).</li>
+<li>Computer sleep never counts. If the track is duplicated, only one Hours instance per project counts.</li>
+<li><b>Safety log:</b> every 30 s Hours also writes its data to <code>~/Library/Application Support/Seb Audio/Hours</code>. If you close a project without saving, the time is restored the next time you open it.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Task</td><td>Six tasks (Production, Recording, Editing, Mixing, Mastering, Revisions) with their totals. Click = work on this task from now on, right-click = rename.</td></tr>
+<tr><td>Statistics</td><td>This session, today for this project, today and this week across <b>all</b> projects (from the safety log).</td></tr>
+<tr><td>Project · Person</td><td>Project name for reports; the person is stored with every log entry (useful when several people work on a song).</td></tr>
+<tr><td>Hourly rate · Budget</td><td>Shows the amount earned and a budget bar (amber near, red over budget).</td></tr>
+<tr><td>Log</td><td>Every working period with date, start, end, duration, task and person. Double-click a row to add a note.</td></tr>
+<tr><td>Export</td><td><b>EXPORT CSV</b> (spreadsheet), <b>EXPORT REPORT</b> (HTML – open it in a browser and print to PDF), <b>COPY SUMMARY</b> (text for an e-mail or invoice).</td></tr>
+</table>
+<div class="note">Hours does not process audio: the signal passes through unchanged, with zero latency.</div>
+
 <!-- ================================================================== Tech -->
 <h2>Technical data &amp; support</h2>
 <table>
@@ -314,7 +339,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Ess</td><td>Ess1</td><td>Rider</td><td>Rdr1</td></tr>
 <tr><td>Calm</td><td>Clm1</td><td>Compare</td><td>Cmp1</td></tr>
 <tr><td>Bands</td><td>Bnd1</td><td>CompareSend</td><td>CmpS</td></tr>
-<tr><td>Ceiling</td><td>Cei1</td><td></td><td></td></tr>
+<tr><td>Ceiling</td><td>Cei1</td><td>Hours</td><td>Hrs1</td></tr>
 </table>
 <h3>Troubleshooting</h3>
 <ul>

@@ -16,7 +16,7 @@ VERSION=${VERSION:-2.0.0}
 BUILD=${BUILD_DIR:-build-dist}
 OUT=$ROOT/dist
 NAME="SebAudio-$VERSION-macOS"
-PLUGINS=(SebAudio_PEQ SebAudio_Ess SebAudio_Calm SebAudio_Bands SebAudio_Ceiling SebAudio_Press SebAudio_Rider SebAudio_Compare SebAudio_CompareSend)
+PLUGINS=(SebAudio_PEQ SebAudio_Ess SebAudio_Calm SebAudio_Bands SebAudio_Ceiling SebAudio_Press SebAudio_Rider SebAudio_Compare SebAudio_CompareSend SebAudio_Hours)
 JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 [[ "$(uname)" == "Darwin" ]] || { echo "macOS only" >&2; exit 1; }
@@ -33,7 +33,7 @@ desc() {   # (bash 3.2 compatible: no associative arrays on stock macOS)
     SebAudio_PEQ) echo "24-band dynamic parametric EQ" ;; SebAudio_Ess) echo "De-esser" ;; SebAudio_Calm) echo "Dynamic resonance suppressor" ;;
     SebAudio_Bands) echo "Multiband dynamics" ;; SebAudio_Ceiling) echo "True-peak mastering limiter" ;; SebAudio_Press) echo "Compressor" ;;
     SebAudio_Rider) echo "Automatic vocal leveler" ;; SebAudio_Compare) echo "Reference-track comparison" ;;
-    SebAudio_CompareSend) echo "Send companion for Compare (before/after comparison)" ;; *) echo "$1" ;;
+    SebAudio_CompareSend) echo "Send companion for Compare (before/after comparison)" ;; SebAudio_Hours) echo "Project time tracking" ;; *) echo "$1" ;;
   esac
 }
 SIGN_ID=${SIGN_APP:--}

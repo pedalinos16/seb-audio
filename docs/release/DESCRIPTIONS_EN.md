@@ -1,10 +1,10 @@
 # Seb Audio – product texts (English)
 
 ## Short (one line)
-Seb Audio: nine precise, great-looking mixing and mastering plug-ins – EQ, de-esser, resonance control, multiband, limiter, compressor, automatic vocal leveler and reference comparison.
+Seb Audio: ten precise, great-looking mixing and mastering plug-ins – EQ, de-esser, resonance control, multiband, limiter, compressor, automatic vocal leveler, reference comparison and project time tracking.
 
 ## Bundle
-**Seb Audio** is a complete toolkit for mixing and mastering: nine plug-ins with one consistent, modern interface, large interactive displays and the controls you expect – A/B, undo/redo, typed values, resizable windows. Every plug-in is built on carefully measured DSP: analog-matched EQ curves, true-peak limiting, sample-accurate latency reporting and up to 32× oversampling.
+**Seb Audio** is a complete toolkit for mixing and mastering: ten plug-ins with one consistent, modern interface, large interactive displays and the controls you expect – A/B, undo/redo, typed values, resizable windows. Every plug-in is built on carefully measured DSP: analog-matched EQ curves, true-peak limiting, sample-accurate latency reporting and up to 32× oversampling.
 
 Includes 102 factory presets for vocals, drums, guitar, bass, keys, mix bus and mastering.
 
@@ -24,6 +24,8 @@ Audio Unit and VST3 · macOS 11+ · Apple Silicon and Intel.
 **Press – Compressor.** Fourteen styles from clean to vari-mu, opto and pumping, plus tube, diode and bright saturation. Lookahead, hold, auto release, six stereo modes and a six-band side-chain EQ with brickwall filters. Knee display and level history show exactly what happens.
 
 **Rider – Vocal leveler.** Rides your vocal like an engineer on the fader. Set a target, let Rider follow the music through the side chain, and write the moves straight to your DAW's automation – or override them by hand at any time.
+
+**Hours – Project time tracking.** Knows how long you really worked on a song: it counts while your DAW is in front and you are working (or while it plays), pauses by itself when you take a break, splits the time into tasks like recording, editing and mixing, shows costs against your hourly rate and budget, and exports CSV or a printable report. It keeps a safety log, so time counted after your last save is never lost – and it uses no CPU.
 
 **Compare – Reference comparison.** Load up to 12 reference tracks, switch instantly at matched loudness, loop sections, align other versions of your song sample-accurately and see where your mix differs in tonal balance, stereo width and punch. CompareSend adds before/after comparison of any plug-in chain.
 

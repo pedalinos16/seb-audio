@@ -35,6 +35,8 @@ echo "==> Unit tests"
 "$BUILD_DIR/Rider/rider_state_tests_artefacts/Release/rider_state_tests" || "$BUILD_DIR/Rider/rider_state_tests_artefacts/rider_state_tests"
 "$BUILD_DIR/Compare/compare_tests"
 "$BUILD_DIR/Compare/compare_state_tests_artefacts/Release/compare_state_tests" || "$BUILD_DIR/Compare/compare_state_tests_artefacts/compare_state_tests"
+"$BUILD_DIR/Hours/hours_tests"
+"$BUILD_DIR/Hours/hours_state_tests_artefacts/Release/hours_state_tests" || "$BUILD_DIR/Hours/hours_state_tests_artefacts/hours_state_tests"
 
 DEST="$HOME/Library/Audio/Plug-Ins/Components"
 mkdir -p "$DEST"
@@ -49,6 +51,7 @@ if [[ -d Ceiling ]]; then PLUGINS+=("SebAudio_Ceiling Cei1"); fi
 if [[ -d Press ]]; then PLUGINS+=("SebAudio_Press Prs1"); fi
 if [[ -d Rider ]]; then PLUGINS+=("SebAudio_Rider Rdr1"); fi
 if [[ -d Compare ]]; then PLUGINS+=("SebAudio_Compare Cmp1" "SebAudio_CompareSend CmpS"); fi
+if [[ -d Hours ]]; then PLUGINS+=("SebAudio_Hours Hrs1"); fi
 
 for entry in "${PLUGINS[@]}"; do
   read -r NAME CODE <<< "$entry"
