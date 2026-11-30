@@ -53,6 +53,26 @@ jobs:
           sudo installer -pkg dist/*.pkg -target /
           killall -9 AudioComponentRegistrar 2>/dev/null || true
           for c in Peq1 Ess1 Clm1 Bnd1 Cei1 Prs1 Rdr1 Cmp1 CmpS; do auval -v aufx $c SbAu > auval_$c.txt || { tail -40 auval_$c.txt; exit 1; }; done
+      - name: pluginval (stability / parameter fuzzing, AU + VST3)
+        continue-on-error: true
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          PV=pluginval.app/Contents/MacOS/pluginval
+          mkdir -p pluginval-logs; fail=0
+          for p in PEQ Ess Calm Bands Ceiling Press Rider Compare CompareSend; do
+            for f in "/Library/Audio/Plug-Ins/Components/SebAudio_$p.component" "/Library/Audio/Plug-Ins/VST3/SebAudio_$p.vst3"; do
+              n=$(basename "$f")
+              if "$PV" --strictness-level 5 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate "$f" > "pluginval-logs/$n.txt" 2>&1; then
+                echo "PASS $n"; else echo "FAIL $n"; tail -30 "pluginval-logs/$n.txt"; fail=1; fi
+            done
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pluginval-logs
+          path: pluginval-logs
       - uses: actions/upload-artifact@v4
         with:
           name: SebAudio-macOS
