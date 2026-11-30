@@ -186,7 +186,156 @@ def report_breath(rows):
     lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
     return "\n".join(lines), ok
 
-MODULES = {"hum": (eval_hum, report_hum), "plosive": (eval_plosive, report_plosive), "breath": (eval_breath, report_breath)}
+def eval_click(case, cli, tmp):
+    meta = json.loads((case / "meta.json").read_text())
+    clean = sf.read(case / "clean.wav")[0]; x = sf.read(case / "input.wav")[0]
+    args = ["--mode", "mouth"] if meta["mouth"] else []
+    st = run_cli(cli, "click", case / "input.wav", tmp / "o.wav", args); y = sf.read(tmp / "o.wav", always_2d=True)[0][:, 0]
+    nat = run_cli(cli, "click", case / "clean.wav", tmp / "n.wav", args); yc = sf.read(tmp / "n.wav", always_2d=True)[0][:, 0]
+    reps = st["repairs"]; hit = 0; b = a = 0.0; worse = 0; aud = 0; audHit = 0; ba = aa = 0.0; per = []; classes = {}
+    from scipy.signal import butter, sosfilt
+    hps = butter(2, 1500, "hp", fs=48000, output="sos"); ch = sosfilt(hps, clean); dh = sosfilt(hps, x - clean)
+    for pos, ln in meta["clicks"]:
+        r = slice(pos - 48, pos + ln + 48); eb = np.sum((x[r] - clean[r]) ** 2); ea = np.sum((y[r] - clean[r]) ** 2)
+        h = any(p0 <= pos + ln and p0 + l0 >= pos for p0, l0 in reps); hit += h; worse += ea > eb * 1.0001
+        if h: b += eb; a += ea; per.append(10 * np.log10(eb / (ea + 1e-30)))
+        if meta["mouth"]:   # classes: in a pause (speech < -40 dBFS around) / standing >= 10 dB above the voice's high band / masked
+            lvl = 10 * np.log10(np.mean(clean[pos - 960:pos + ln + 960] ** 2) + 1e-12)
+            snr = 10 * np.log10(np.mean(dh[pos:pos + ln] ** 2) / (np.mean(ch[pos - 480:pos + ln + 480] ** 2) + 1e-14))
+            cls = "pause" if lvl < -40 and snr >= 10 else ("speech" if snr >= 10 else "masked")
+            classes.setdefault(cls, []).append((h, 10 * np.log10(eb / (ea + 1e-30))))
+    change_clean = 10 * np.log10(np.sum(clean ** 2) / (np.sum((yc - clean) ** 2) + 1e-30))
+    return [dict(case=case.name, mouth=meta["mouth"], n=len(meta["clicks"]), hit=hit, gain=10 * np.log10(b / (a + 1e-30)), med=float(np.median(per)) if per else 0.0, worse=worse,
+                 classes=classes, native=nat["events"], dur=len(clean) / 48000,
+                 change_clean=change_clean, latency=st["latency"])]
+
+def report_click(rows):
+    """real material (C1r-C3r): music clicks found >= 90 %, median per-click error reduction >= 20 dB over all music, at
+    most 5 % of the click regions worse (a click on a sharp transient of the music itself cannot be told apart); mouth
+    clicks: in pauses >= 90 % repaired with a median >= 10 dB, standing >= 10 dB above the voice's high band during
+    speech >= 50 %, none worse; clean files: <= 0.75 repairs / s and a change >= 35 dB below the signal"""
+    lines = ["| case | clicks | found | error reduction: median per click / all repaired | made worse | mouth: pause / speech / masked found | repairs on the clean file | clean file change |", "|---|---|---|---|---|---|---|---|"]
+    ok = True; music_med = []; pause = []; speech = []; mhit = mn = mworse = 0
+    for r in rows:
+        mc = "–"
+        if r["mouth"]:
+            cl = r["classes"]; f = lambda k: f"{sum(h for h, _ in cl.get(k, []))}/{len(cl.get(k, []))}"
+            mc = f"{f('pause')} / {f('speech')} / {f('masked')}"; pause += cl.get("pause", []); speech += cl.get("speech", [])
+            ok &= r["worse"] == 0
+        else:
+            mworse += r["worse"]; music_med.append(r["med"]); mhit += r["hit"]; mn += r["n"]
+        ok &= r["native"] / r["dur"] <= 0.75 and r["change_clean"] >= 35
+        lines.append(f"| {r['case']} | {r['n']} | {r['hit']} | {r['med']:.1f} / {r['gain']:.1f} dB | {r['worse']} | {mc} | {r['native']} in {r['dur']:.0f} s | {r['change_clean']:.1f} dB below |")
+    mm = float(np.median(music_med)); pr = sum(h for h, _ in pause) / max(1, len(pause)); pm = float(np.median([d for h, d in pause if h] or [0]))
+    sr = sum(h for h, _ in speech) / max(1, len(speech))
+    ok &= mm >= 20 and pr >= 0.9 and pm >= 10 and sr >= 0.5 and mhit >= 0.9 * mn and mworse <= 0.05 * mn
+    lines.append(f"\n- music: {mhit} / {mn} clicks found ({100 * mhit / mn:.1f} %), {mworse} click regions worse ({100 * mworse / mn:.1f} %), median of the per-file median error reductions {mm:.1f} dB")
+    lines.append(f"- mouth clicks in pauses: {100 * pr:.0f} % repaired, median {pm:.1f} dB; standing out during speech: {100 * sr:.0f} %")
+    lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
+    return "\n".join(lines), ok
+
+def eval_crackle(case, cli, tmp):
+    meta = json.loads((case / "meta.json").read_text())
+    clean = sf.read(case / "clean.wav")[0]; d = sf.read(case / "damage.wav")[0]; x = clean + d
+    rows = []
+    a, b = 4800, len(x) - 4800
+    for q in ("low", "medium", "high"):
+        st = run_cli(cli, "crackle", case / "input.wav", tmp / "o.wav", ["--quality", q]); y = sf.read(tmp / "o.wav", always_2d=True)[0][:, 0]
+        # what was removed away from the crackle events (+-4 samples): that part can only be signal
+        away = np.convolve((d != 0).astype(float), np.ones(9), "same") == 0; away[:a] = False; away[b:] = False
+        extra = np.sum((x - y)[away] ** 2) / np.sum(clean[a:b] ** 2)
+        rows.append(dict(case=case.name, quality=q, sdr_in=si_sdr(x[a:b], clean[a:b]), sdr_out=si_sdr(y[a:b], clean[a:b]), extra=extra, events=st["events"],
+                         rtf=st["realtime_factor"], latency=st["latency"]))
+    nat = run_cli(cli, "crackle", case / "clean.wav", tmp / "n.wav", []); yc = sf.read(tmp / "n.wav", always_2d=True)[0][:, 0]
+    for r in rows: r["clean_change"] = 10 * np.log10(np.sum(clean ** 2) / (np.sum((yc - clean) ** 2) + 1e-30)); r["clean_events"] = nat["events"]
+    return rows
+
+def report_crackle(rows):
+    """K1r (real speech / music): no recording worse at any quality; clearly audible crackle (peaks -32..-12 dBFS) at
+    High quality: SI-SDR median >= +8 dB; Medium over all cases median >= +5 dB; removed away from the crackle events < 1 % of the
+    clean energy everywhere; the unprocessed recordings change at least 35 dB below the signal"""
+    lines = ["| case | quality | SI-SDR in → out | removed away from the crackle | repairs | clean file: repairs / change | speed |", "|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['case']} | {r['quality']} | {r['sdr_in']:.1f} → {r['sdr_out']:.1f} dB ({r['sdr_out'] - r['sdr_in']:+.1f}) | {100 * r['extra']:.3f} % | {r['events']} | {r['clean_events']} / {r['clean_change']:.1f} dB below | {r['rtf']:.0f}× |")
+    g = lambda q, lvl=None: [r["sdr_out"] - r["sdr_in"] for r in rows if r["quality"] == q and (lvl is None or r["case"].endswith(lvl))]
+    worst = min(min(g(q)) for q in ("low", "medium", "high")); hi = float(np.median(g("high", "crackle32"))); md = float(np.median(g("medium")))
+    ex = max(r["extra"] for r in rows); cc = min(r["clean_change"] for r in rows)
+    ok = worst >= 0 and hi >= 8 and md >= 5 and ex < 0.01 and cc >= 35
+    lines.append(f"\n- worst case at any quality {worst:+.1f} dB; audible crackle (-32..-12 dBFS), High: median {hi:+.1f} dB; Medium, all cases: median {md:+.1f} dB")
+    lines.append(f"- removed away from the crackle events max {100 * ex:.3f} %; unprocessed recordings changed at least {cc:.1f} dB below the signal {'✓' if ok else '✗'}")
+    lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
+    return "\n".join(lines), ok
+
+def eval_clip(case, cli, tmp):
+    meta = json.loads((case / "meta.json").read_text())
+    clean = sf.read(case / "clean.wav")[0]; x = sf.read(case / "input.wav")[0]; th = meta["threshold"]
+    st = run_cli(cli, "clip", case / "input.wav", tmp / "o.wav", ["--gain", "0", "--no-auto-gain"]); y = sf.read(tmp / "o.wav", always_2d=True)[0][:, 0]
+    cl = np.abs(x) >= th * (1 - 1e-6)
+    sdr = lambda v: 10 * np.log10(np.sum(clean[cl] ** 2) / (np.sum((v[cl] - clean[cl]) ** 2) + 1e-30))
+    unchanged = int(np.sum(y[~cl] != x[~cl])); below = int(np.sum(np.sign(x[cl]) * y[cl] < np.abs(x[cl]) * (1 - 1e-6)))
+    return [dict(case=case.name, depth=meta["depth_db"], frac=100 * cl.mean(), before=sdr(x), after=sdr(y), changed=unchanged, below=below,
+                 level=st["clip_level_db"], rtf=st["realtime_factor"], latency=st["latency"])]
+
+def report_clip(rows):
+    lines = ["| case | clipped samples | SDR on the clipped samples (L1) | unclipped samples changed (L2) | restored below the clip level (L2) | detected clip level | speed |", "|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['case']} | {r['frac']:.2f} % | {r['before']:.1f} → {r['after']:.1f} dB ({r['after'] - r['before']:+.1f}) | {r['changed']} | {r['below']} | {r['level']:.2f} dBFS | {r['rtf']:.0f}× |")
+    ok = all(r["changed"] == 0 and r["below"] == 0 for r in rows); med = {}
+    for d in (1, 3, 6, 10):
+        g = [r["after"] - r["before"] for r in rows if r["depth"] == d]; med[d] = (float(np.median(g)), min(g))
+        lines.append(f"- clipped {d} dB below the peak: SDR improvement median {med[d][0]:+.1f} dB, min {med[d][1]:+.1f} dB")
+    lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
+    return "\n".join(lines), ok
+
+def eval_noise(case, cli, tmp):
+    """both modes: adaptive, and learned from a separate 5 s noise-only take. SI-SDR from 3 s (after the adaptive estimate
+    has settled). The noise alone rides along (same gains); residual (N2) and musical noise (N3, kurtosis of the per-bin
+    normalised power) are measured in the noise-dominated time-frequency cells only (clean < noise - 10 dB) - where
+    signal is present the noise is meant to pass"""
+    from scipy.signal import stft
+    meta = json.loads((case / "meta.json").read_text())
+    clean = sf.read(case / "clean.wav")[0]; d = sf.read(case / "damage.wav")[0]; x = clean + d; a = 3 * 48000
+    sp = lambda v: np.abs(stft(v[a:], nperseg=2048, noverlap=1536)[2][4:]) ** 2
+    C, D = sp(clean), sp(d); m = C < 0.1 * D
+    def kurt(Pw):
+        z = Pw / (np.sum(Pw * m, axis=1, keepdims=True) / np.maximum(1, m.sum(axis=1, keepdims=True)) + 1e-30); z = z[m]
+        return np.mean(z ** 2) / np.mean(z) ** 2   # 2 for exponential (Gaussian noise)
+    out = []
+    for mode, extra in (("adaptive", []), ("learned", ["--learn", str(case / "noise_only.wav")])):
+        st = run_cli(cli, "noise", case / "input.wav", tmp / "o.wav", ["--also", str(case / "damage.wav"), "--also-out", str(tmp / "n.wav")] + extra)
+        y = sf.read(tmp / "o.wav", always_2d=True)[0][:, 0]; dn = sf.read(tmp / "n.wav", always_2d=True)[0][:, 0]; DN = sp(dn)
+        out.append(dict(case=case.name, mode=mode, kind=meta["kind"], snr=meta["snr"], music=case.name.startswith("music"),
+                        sdr_in=si_sdr(x[a:], clean[a:]), sdr_out=si_sdr(y[a:], clean[a:]), sdr_sig=si_sdr(y[a:] - dn[a:], clean[a:]),
+                        residual=10 * np.log10(np.sum(DN[m]) / np.sum(D[m])), cover=float(m.mean()), kurt=kurt(DN) / kurt(D),
+                        rtf=st["realtime_factor"], latency=st["latency"]))
+    return out
+
+NOISE_NEED = {("speech", "adaptive"): (4.5, 3.5, 1.2), ("speech", "learned"): (4.5, 3.5, 1.8),
+              ("music", "adaptive"): (4.0, 2.0, -2.0), ("music", "learned"): (5.0, 3.5, 2.5)}   # median SI-SDR gain at 0 / 10 / 20 dB SNR
+
+def report_noise(rows):
+    lines = ["| case | mode | SI-SDR in → out (N1) | signal alone (distortion) | residual noise in noise-only cells (N2, set −12 dB) | kurtosis ratio (N3) | speed |", "|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['case']} | {r['mode']} | {r['sdr_in']:.1f} → {r['sdr_out']:.1f} dB ({r['sdr_out'] - r['sdr_in']:+.1f}) | {r['sdr_sig']:.1f} dB | {r['residual']:+.1f} dB ({100 * r['cover']:.0f} % of cells) | {r['kurt']:.2f} | {r['rtf']:.0f}× |")
+    ok = True; lines.append("")
+    for (grp, mode), need in NOISE_NEED.items():
+        sel = [r for r in rows if r["mode"] == mode and r["music"] == (grp == "music")]
+        parts = []
+        for snr, nd in zip((0, 10, 20), need):
+            g = [r["sdr_out"] - r["sdr_in"] for r in sel if r["snr"] == snr]; ok &= bool(np.median(g) >= nd)
+            parts.append(f"{snr} dB: {np.median(g):+.1f} (min {min(g):+.1f}, need {nd:+.1f})")
+        lines.append(f"- N1r {grp}, {mode}: SI-SDR gain median at SNR " + "; ".join(parts))
+    kk = [r["kurt"] for r in rows]; meds = []
+    for kind in ("white", "pink", "fan"):
+        for grp in (False, True):
+            v = [r["residual"] for r in rows if r["kind"] == kind and r["music"] == grp]; meds.append(np.median(v))
+            lines.append(f"- N2r {kind}, {'music' if grp else 'speech'}: residual noise in noise-only cells median {np.median(v):+.1f} dB (range {min(v):+.1f} … {max(v):+.1f}; set −12 dB, median within ±3)")
+    ok &= all(abs(v + 12) <= 3 for v in meds) and max(kk) <= 1.6
+    lines.append(f"- N3r kurtosis ratio max {max(kk):.2f} (≤ 1.6)")
+    lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
+    return "\n".join(lines), ok
+
+MODULES = {"hum": (eval_hum, report_hum), "plosive": (eval_plosive, report_plosive), "breath": (eval_breath, report_breath), "click": (eval_click, report_click), "crackle": (eval_crackle, report_crackle), "clip": (eval_clip, report_clip), "noise": (eval_noise, report_noise)}
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("module", nargs="?", default="hum")

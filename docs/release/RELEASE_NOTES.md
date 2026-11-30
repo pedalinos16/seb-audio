@@ -7,6 +7,17 @@
   frequency limit, output-removed-only listening, 9 presets.
 - **Fix Breath** (new) – finds breaths (pitchless, not sibilant, quieter than the voice) and lowers them by a fixed amount
   or to a target level, with fades and 200 ms lookahead; voice and consonants untouched, 8 presets.
+- **Fix Click** (new) – removes digital, edit and vinyl clicks by interpolation and mouth clicks in vocals (high band only),
+  click widening, frequency skew, output-clicks-only listening, 8 presets.
+- **Fix Crackle** (new) – removes dense vinyl / shellac / interface crackle in up to three passes, protects brass and
+  buzzy voices, constant latency at every quality, 8 presets.
+- **Fix Clip** (new) – restores clipped peaks by constrained autoregressive interpolation, auto detection of digital
+  clipping or a manual threshold for soft clipping, level histogram, automatic headroom, 8 presets.
+- **Fix Noise** (new) – broadband and tonal noise reduction: adaptive noise estimate or a learned profile (stored with
+  the session), separate reduction for tonal noise, drawable reduction curve, artifact control, output-noise-only
+  listening, 9 presets.
+- **Fix** (new) – the repair suite as one plug-in: all seven modules as stations of a chain, each with its full page,
+  switchable and reorderable, only the latency of active stations is reported, chain presets. The single plug-ins remain.
 
 # Seb Audio 2.0
 

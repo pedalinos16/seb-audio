@@ -43,6 +43,15 @@ echo "==> Unit tests"
 "$BUILD_DIR/Fix/Plosive/fixplosive_state_tests_artefacts/Release/fixplosive_state_tests" || "$BUILD_DIR/Fix/Plosive/fixplosive_state_tests_artefacts/fixplosive_state_tests"
 "$BUILD_DIR/Fix/Breath/fixbreath_tests"
 "$BUILD_DIR/Fix/Breath/fixbreath_state_tests_artefacts/Release/fixbreath_state_tests" || "$BUILD_DIR/Fix/Breath/fixbreath_state_tests_artefacts/fixbreath_state_tests"
+"$BUILD_DIR/Fix/Click/fixclick_tests"
+"$BUILD_DIR/Fix/Click/fixclick_state_tests_artefacts/Release/fixclick_state_tests" || "$BUILD_DIR/Fix/Click/fixclick_state_tests_artefacts/fixclick_state_tests"
+"$BUILD_DIR/Fix/Crackle/fixcrackle_tests"
+"$BUILD_DIR/Fix/Crackle/fixcrackle_state_tests_artefacts/Release/fixcrackle_state_tests" || "$BUILD_DIR/Fix/Crackle/fixcrackle_state_tests_artefacts/fixcrackle_state_tests"
+"$BUILD_DIR/Fix/Clip/fixclip_tests"
+"$BUILD_DIR/Fix/Clip/fixclip_state_tests_artefacts/Release/fixclip_state_tests" || "$BUILD_DIR/Fix/Clip/fixclip_state_tests_artefacts/fixclip_state_tests"
+"$BUILD_DIR/Fix/Noise/fixnoise_tests"
+"$BUILD_DIR/Fix/Noise/fixnoise_state_tests_artefacts/Release/fixnoise_state_tests" || "$BUILD_DIR/Fix/Noise/fixnoise_state_tests_artefacts/fixnoise_state_tests"
+"$BUILD_DIR/Fix/Suite/fixsuite_state_tests_artefacts/Release/fixsuite_state_tests" || "$BUILD_DIR/Fix/Suite/fixsuite_state_tests_artefacts/fixsuite_state_tests"
 
 DEST="$HOME/Library/Audio/Plug-Ins/Components"
 mkdir -p "$DEST"
@@ -61,6 +70,11 @@ if [[ -d Hours ]]; then PLUGINS+=("SebAudio_Hours Hrs1"); fi
 if [[ -d Fix/Hum ]]; then PLUGINS+=("SebAudio_FixHum FxHm"); fi
 if [[ -d Fix/Plosive ]]; then PLUGINS+=("SebAudio_FixPlosive FxPl"); fi
 if [[ -d Fix/Breath ]]; then PLUGINS+=("SebAudio_FixBreath FxBr"); fi
+if [[ -d Fix/Click ]]; then PLUGINS+=("SebAudio_FixClick FxCk"); fi
+if [[ -d Fix/Crackle ]]; then PLUGINS+=("SebAudio_FixCrackle FxCr"); fi
+if [[ -d Fix/Clip ]]; then PLUGINS+=("SebAudio_FixClip FxCl"); fi
+if [[ -d Fix/Noise ]]; then PLUGINS+=("SebAudio_FixNoise FxNs"); fi
+if [[ -d Fix/Suite ]]; then PLUGINS+=("SebAudio_Fix FxSu"); fi
 
 for entry in "${PLUGINS[@]}"; do
   read -r NAME CODE <<< "$entry"

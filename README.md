@@ -1,6 +1,6 @@
 # Seb Audio
 
-Nine free, open-source audio plug-ins for mixing and mastering – Audio Unit and VST3 for macOS (Apple Silicon + Intel).
+Free, open-source audio plug-ins for mixing, mastering and repair: ten tools for mixing and mastering plus the repair suite **Fix** (seven modules, each as its own plug-in and all together in one) – Audio Unit and VST3 for macOS (Apple Silicon + Intel).
 
 ![PEQ](docs/v2/peq.png)
 
@@ -15,11 +15,16 @@ Nine free, open-source audio plug-ins for mixing and mastering – Audio Unit an
 | **Rider** | Automatic vocal leveler with music side chain and automation write / read |
 | **Compare** + **CompareSend** | Reference-track comparison with level match, alignment, loops and tonal analysis |
 | **Hours** | Project time tracking – counts real work only, tasks, hourly rate, budget, CSV / report export, zero CPU |
+| **Fix** | The repair suite – all seven Fix modules as stations of one chain (on / off, reorderable, own pages); latency of active stations only |
 | **Fix Hum** | Hum removal (repair suite “Fix”) – detects and tracks 50 / 60 Hz hum, up to 40 harmonics, zero latency or linear phase, protect music |
 | **Fix Plosive** | Pop removal – finds plosive pops and lowers only their low end, with lookahead |
 | **Fix Breath** | Breath control – lowers breaths by a fixed amount or to a target level, voice untouched |
+| **Fix Click** | Click removal – digital, edit and vinyl clicks by interpolation, mouth clicks in vocals |
+| **Fix Crackle** | Crackle removal – dense vinyl, shellac and interface crackle, in up to three passes |
+| **Fix Clip** | Declipping – rebuilds clipped peaks, unclipped samples untouched, automatic headroom |
+| **Fix Noise** | Noise reduction – adaptive or learned profile, separate tonal reduction, drawable reduction curve |
 
-102 factory presets (vocals, drums, guitar, bass, keys, mix bus, mastering) are included.
+171 factory presets are included – vocals, drums, guitar, bass, keys, mix bus and mastering, plus repair presets for dialogue, podcast, voice-over, vinyl and music.
 Screenshots of every plug-in: [`docs/v2`](docs/v2). Manual: [`docs/release/SebAudio-Manual.pdf`](docs/release/SebAudio-Manual.pdf).
 
 ## Download

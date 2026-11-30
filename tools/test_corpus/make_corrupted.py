@@ -122,7 +122,87 @@ def make_breath(out):
         (case / "meta.json").write_text(json.dumps({"module": "breath", "source": src.stem, "breaths": breaths}, indent=0)); cases.append(name)
     print(f"breath: {len(cases)} cases")
 
-MODULES = {"hum": make_hum, "plosive": make_plosive, "breath": make_breath}
+def make_click(out):
+    """music + clicks (1-40 samples, -20..-3 dBFS, as behaviour target C1); speech + mouth clicks (high-passed bursts)"""
+    cases = []
+    for src in sorted((ROOT / "clean").glob("*.wav")):
+        x, rate = sf.read(src, always_2d=True); m = x.mean(axis=1); rng = np.random.default_rng(len(src.stem) * 13)
+        mouth = src.stem.startswith("speech")
+        d = np.zeros(len(m)); clicks = []
+        n_clicks = 40 if mouth else 60
+        while len(clicks) < n_clicks:
+            pos = int(rng.uniform(0.3 * FS, len(m) - 0.3 * FS))
+            if any(abs(pos - c[0]) < 0.05 * FS for c in clicks): continue
+            if mouth:
+                ln = int(rng.uniform(10, 61)); amp = 10 ** (rng.uniform(-32, -20) / 20)
+                v = amp * np.exp(-3.0 * np.arange(ln) / ln) * rng.uniform(-1, 1, ln); v = np.diff(np.concatenate([[0.0], v]))
+            else:
+                ln = int(rng.uniform(1, 41)); amp = 10 ** (rng.uniform(-20, -3) / 20)
+                v = amp * np.exp(-3.0 * np.arange(ln) / ln) * np.concatenate([[1.0], rng.uniform(-1, 1, ln - 1)]) * rng.choice([-1, 1])
+            d[pos:pos + ln] += v; clicks.append([pos, ln])
+        name = f"{src.stem}__{'mouth' if mouth else 'clicks'}"; case = out / "click" / name; case.mkdir(parents=True, exist_ok=True)
+        sf.write(case / "clean.wav", m, FS, subtype="FLOAT"); sf.write(case / "damage.wav", d, FS, subtype="FLOAT")
+        sf.write(case / "input.wav", m + d, FS, subtype="FLOAT")
+        (case / "meta.json").write_text(json.dumps({"module": "click", "source": src.stem, "mouth": mouth, "clicks": clicks}, indent=0)); cases.append(name)
+    print(f"click: {len(cases)} cases")
+
+def make_crackle(out):
+    """dense crackle (300 events / s, 1-8 samples, peaks -40..-20 and -32..-12 dBFS) on every clean recording"""
+    cases = []
+    for src in sorted((ROOT / "clean").glob("*.wav")):
+        x, rate = sf.read(src, always_2d=True); m = x.mean(axis=1)
+        for lo in (-40, -32):
+            rng = np.random.default_rng(len(src.stem) * 17 + lo); d = np.zeros(len(m)); pos = 2400
+            while pos + 20 < len(m):
+                ln = 1 + int(rng.uniform() * 7); amp = 10 ** ((lo + 20 * rng.uniform()) / 20) * rng.choice([-1, 1])
+                v = amp * np.exp(-2.0 * np.arange(ln) / ln) * np.concatenate([[1.0], rng.uniform(-1, 1, ln - 1)]); d[pos:pos + ln] += v
+                pos += int(FS / 300 * (0.3 + 1.4 * rng.uniform()))
+            name = f"{src.stem}__crackle{-lo}"; case = out / "crackle" / name; case.mkdir(parents=True, exist_ok=True)
+            sf.write(case / "clean.wav", m, FS, subtype="FLOAT"); sf.write(case / "damage.wav", d, FS, subtype="FLOAT"); sf.write(case / "input.wav", m + d, FS, subtype="FLOAT")
+            (case / "meta.json").write_text(json.dumps({"module": "crackle", "source": src.stem, "level_lo": lo})); cases.append(name)
+    print(f"crackle: {len(cases)} cases")
+
+def make_clip(out):
+    """hard (digital) clipping at -1 / -3 / -6 / -10 dB below the recording's peak (peak first set to -0.5 dBFS)"""
+    cases = []
+    for src in sorted((ROOT / "clean").glob("*.wav")):
+        x, rate = sf.read(src, always_2d=True); m = x.mean(axis=1); m = m * (10 ** (-0.5 / 20) / np.max(np.abs(m)))
+        for depth in (1, 3, 6, 10):
+            th = np.max(np.abs(m)) * 10 ** (-depth / 20); y = np.clip(m, -th, th)
+            name = f"{src.stem}__clip{depth}"; case = out / "clip" / name; case.mkdir(parents=True, exist_ok=True)
+            sf.write(case / "clean.wav", m, FS, subtype="FLOAT"); sf.write(case / "input.wav", y, FS, subtype="FLOAT")
+            (case / "meta.json").write_text(json.dumps({"module": "clip", "source": src.stem, "depth_db": depth, "threshold": float(th)})); cases.append(name)
+    print(f"clip: {len(cases)} cases")
+
+def noise_wave(kind, n, rng):
+    """white / pink (Kellet filter) / fan (low-passed rumble + whine at 1.2 kHz and 2.4 kHz) - as Fix/Noise/tests"""
+    from scipy.signal import lfilter
+    w = rng.normal(0, 1, n)
+    if kind == "white": return w
+    if kind == "pink":
+        b = [0.049922035, -0.095993537, 0.050612699, -0.004408786]; a = [1, -2.494956002, 2.017265875, -0.522189400]
+        return lfilter(b, a, w)
+    t = np.arange(n) / FS
+    return 3 * lfilter([0.05], [1, -0.95], w) + 0.25 * np.sin(2 * np.pi * 1200 * t) + 0.12 * np.sin(2 * np.pi * 2400 * t + 1)
+
+def make_noise(out):
+    """every clean recording + white / pink / fan noise at 0 / 10 / 20 dB SNR (speech: re. the active level)"""
+    cases = []
+    for src in sorted((ROOT / "clean").glob("*.wav")):
+        x, rate = sf.read(src, always_2d=True); m = x.mean(axis=1)
+        fr = np.array([np.mean(m[i:i + 960] ** 2) for i in range(0, len(m) - 960, 960)]); act = np.mean(fr[fr > fr.max() * 1e-3])
+        for kind in ("white", "pink", "fan"):
+            rng = np.random.default_rng(len(src.stem) + len(kind)); nz = noise_wave(kind, len(m), rng)
+            for snr in (0, 10, 20):
+                d = nz * np.sqrt(act * 10 ** (-snr / 10) / np.mean(nz ** 2))
+                name = f"{src.stem}__{kind}{snr}"; case = out / "noise" / name; case.mkdir(parents=True, exist_ok=True)
+                sf.write(case / "clean.wav", m, FS, subtype="FLOAT"); sf.write(case / "damage.wav", d, FS, subtype="FLOAT"); sf.write(case / "input.wav", m + d, FS, subtype="FLOAT")
+                nl = noise_wave(kind, 5 * FS, np.random.default_rng(1000 + len(kind)))   # separate 5 s noise-only take for LEARN
+                sf.write(case / "noise_only.wav", nl * np.sqrt(np.mean(d ** 2) / np.mean(nl ** 2)), FS, subtype="FLOAT")
+                (case / "meta.json").write_text(json.dumps({"module": "noise", "source": src.stem, "kind": kind, "snr": snr})); cases.append(name)
+    print(f"noise: {len(cases)} cases")
+
+MODULES = {"hum": make_hum, "plosive": make_plosive, "breath": make_breath, "click": make_click, "crackle": make_crackle, "clip": make_clip, "noise": make_noise}
 
 if __name__ == "__main__":
     out = ROOT / "corrupted"

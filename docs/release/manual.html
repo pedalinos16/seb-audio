@@ -30,7 +30,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
   <div class="brand">SEB AUDIO</div>
   <h1>User Manual</h1>
   <div class="by">Version 2.0</div>
-  <p>Ten plug-ins for mixing, mastering and studio work, in Audio Unit and VST3 format for macOS.</p>
+  <p>Ten plug-ins for mixing, mastering and studio work plus the repair suite Fix (seven modules, each as its own plug-in and all together in one), in Audio Unit and VST3 format for macOS.</p>
   <div class="grid">
     <div><b>PEQ</b>24-band dynamic parametric EQ</div>
     <div><b>Ess</b>De-esser with spectral processing</div>
@@ -41,9 +41,14 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
     <div><b>Rider</b>Automatic vocal leveler with automation write</div>
     <div><b>Compare + CompareSend</b>Reference-track comparison</div>
     <div><b>Hours</b>Project time tracking</div>
+    <div><b>Fix</b>The repair suite: all seven Fix modules as one chain</div>
     <div><b>Fix Hum</b>Tracked 50/60 Hz hum removal (repair suite “Fix”)</div>
     <div><b>Fix Plosive</b>Removes plosive pops (“p”, “b”) and low thumps</div>
     <div><b>Fix Breath</b>Lowers breaths between words and phrases</div>
+    <div><b>Fix Click</b>Removes clicks, vinyl clicks and mouth clicks</div>
+    <div><b>Fix Crackle</b>Removes dense crackle (vinyl, old transfers)</div>
+    <div><b>Fix Clip</b>Restores clipped (overloaded) peaks</div>
+    <div><b>Fix Noise</b>Reduces steady background noise and hiss</div>
   </div>
 </section>
 
@@ -51,7 +56,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <ol class="toc">
   <li>Getting started (installation, common controls)</li>
   <li>PEQ – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
-  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li><li>Fix Hum – Hum removal</li><li>Fix Plosive – Pop removal</li><li>Fix Breath – Breath control</li>
+  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li><li>Fix – The repair suite</li><li>Fix Hum – Hum removal</li><li>Fix Plosive – Pop removal</li><li>Fix Breath – Breath control</li><li>Fix Click – Click removal</li><li>Fix Crackle – Crackle removal</li><li>Fix Clip – Declipping</li><li>Fix Noise – Noise reduction</li>
   <li>Factory presets</li><li>Technical data &amp; support</li>
 </ol>
 
@@ -324,6 +329,26 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 </table>
 <div class="note">Hours does not process audio: the signal passes through unchanged, with zero latency.</div>
 
+<!-- ================================================================== Fix suite -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix – The repair suite</h2>
+<p class="tag">All seven repair modules in one plug-in: build a chain, switch stations on and off, change their order – each station has its full page, exactly as in its single plug-in.</p>
+<img class="shot" src="../v2/fixsuite.png">
+<h3>How it works</h3>
+<ul>
+<li>The <b>chain</b> on the left lists the stations in processing order (top = first). The power button switches a station on or off, the arrows move it earlier or later. Click a station to open its page on the right.</li>
+<li>Only active stations process audio, and only their latency is reported to the host – a chain of Hum (zero latency) and Plosive costs 18 ms, not the 460 ms of all seven. Switching stations while playing changes the latency; most hosts take the new value when playback stops.</li>
+<li>Every page is the module itself: same controls, same display, same presets (the preset menu on the page) and its own A/B. The preset menu at the top chooses a <b>chain</b> (which stations are on) and leaves the module settings alone.</li>
+<li>Default order: Clip → Click → Crackle → Hum → Plosive → Noise → Breath – declip first (the other modules read levels and peaks), clicks and crackle before the spectral modules, noise reduction before breath detection (breaths stand out better from a quiet floor).</li>
+<li>The single plug-ins remain available – use them when a track needs only one repair or when you want each in its own insert slot.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Station power</td><td>On / off: off removes the station from the signal path and from the latency.</td></tr>
+<tr><td>▲ ▼</td><td>Move the station earlier / later in the chain.</td></tr>
+<tr><td>Top preset menu · A/B · power</td><td>Chain presets, compare two chains, bypass the whole suite (the input, delayed by the reported latency).</td></tr>
+</table>
+
 <!-- ================================================================== Fix Hum -->
 <h2><span class="sig" style="background:#ffc061"></span>Fix Hum – Hum removal</h2>
 <p class="tag">Removes mains hum and buzz (50 or 60 Hz and up to 40 harmonics) that follows the slow drift of the mains frequency. First module of the repair suite “Fix”.</p>
@@ -389,6 +414,91 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 </table>
 <div class="note">Measured on read speech with breaths inserted between phrases: 42 of 42 breaths lowered to within 2 dB of the setting, voiced speech changed by 0.03 dB at most, sibilants not at all. Latency 200 ms (reported to the host), about 2 % of one CPU core.</div>
 
+<!-- ================================================================== Fix Click -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Click – Click removal</h2>
+<p class="tag">Finds clicks – digital edit clicks, dropouts, vinyl clicks, and in Mouth mode lip smacks and saliva clicks – and replaces only those few samples by an interpolation from the music on both sides. Everything else passes bit for bit.</p>
+<img class="shot" src="../v2/fixclick.png">
+<h3>How it works</h3>
+<ul>
+<li>An autoregressive model predicts every sample from its neighbours – forwards and backwards. A click is unpredictable from <i>both</i> sides; a drum hit or a consonant is predictable from at least one side, and a hit goes on after its start while a click is over: such transients are left alone.</li>
+<li>Clicks mode replaces the damaged samples by a least-squares interpolation from the signal around them. Mouth mode works only above 1.5 kHz and only limits the unpredictable part, so the voice underneath stays; clicks that the voice masks are deliberately left alone.</li>
+<li>The display scrolls the input and output peaks; every repair is a red tick.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Mode</td><td><b>Clicks</b> for digital, edit and vinyl clicks; <b>Mouth Clicks</b> for vocals and speech.</td></tr>
+<tr><td>Sensitivity</td><td>0–10. Higher finds quieter clicks; too high can touch sharp transients of the music – check with the headphones button.</td></tr>
+<tr><td>Click Widening</td><td>Extends the repaired area around each click (0–2 ms), for clicks or smacks with a decaying tail.</td></tr>
+<tr><td>Frequency Skew</td><td>Clicks mode. Negative: low, wide clicks (vinyl) – longer clicks allowed, more sensitive. Positive: sharp mid / high clicks.</td></tr>
+<tr><td>Stereo Link</td><td>Repair the same positions in both channels (recommended).</td></tr>
+<tr><td>Headphones</td><td>Output clicks only: hear just what is removed.</td></tr>
+</table>
+<div class="note">Measured on music recordings with 240 added clicks: 93 % found, the error in the click regions lowered by 21 dB (median); on read speech with mouth clicks: 97 % of the clicks in pauses repaired (15 dB lower), none made worse. A hard cut at the end of a region counts as a click too. Latency 34 ms.</div>
+
+<!-- ================================================================== Fix Crackle -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Crackle – Crackle removal</h2>
+<p class="tag">Removes dense, low-level crackle – hundreds of tiny clicks per second from vinyl, shellac, old transfers or audio-interface errors – by rebuilding each one from the music around it.</p>
+<img class="shot" src="../v2/fixcrackle.png">
+<h3>How it works</h3>
+<ul>
+<li>Up to three click-removal passes run one after the other, tuned for very short events (at most 0.3 ms): each pass finds crackle that louder crackle masked in the pass before.</li>
+<li>Bright periodic sounds (brass, buzzy voices) are protected – their own once-per-period peaks are not taken for crackle – and a repair is only made where an interpolation is reliable; a straight line is used only in near-silence.</li>
+<li>Run it after Fix Click if there are also big clicks. Use the headphones to check that only crackle is removed.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Amount</td><td>How readily small events count as crackle (default 60 %).</td></tr>
+<tr><td>Quality</td><td><b>Low</b>: one pass, least CPU. <b>Medium</b>: two passes (default). <b>High</b>: three passes – the most thorough. The latency (101 ms at 48 kHz) is the same for all three.</td></tr>
+<tr><td>Stereo Link</td><td>Repair the same positions in both channels.</td></tr>
+<tr><td>Headphones</td><td>Output crackle only: hear just what is removed.</td></tr>
+</table>
+<div class="note">Measured on speech and music with 300 crackle events per second added: no recording made worse at any quality; clearly audible crackle on High: +8.6 dB SI-SDR in the median (up to +15 dB on orchestral music); away from the crackle at most 0.15 % of the signal is touched. About 8–13 % of one CPU core on High (stereo).</div>
+
+<!-- ================================================================== Fix Clip -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Clip – Declipping</h2>
+<p class="tag">Restores the peaks a recording lost to overload: the flat tops of digital clipping (or everything above a set level for soft clipping) are rebuilt from the signal around them, and the unclipped samples stay exactly as they are.</p>
+<img class="shot" src="../v2/fixclip.png">
+<h3>How it works</h3>
+<ul>
+<li>The histogram shows how often each input level occurs; clipping is a spike at the clip level (red). <b>AUTO</b> finds digital clipping by itself (two or more identical samples at the running peak); with AUTO off, drag the line or set <b>Threshold</b> – every sample at or above it is restored, which also covers soft clipping from preamps or tape.</li>
+<li>All clipped samples of a section are estimated together by a least-squares autoregressive interpolation, with the rule that every restored sample must reach at least its clipped value (and at most 12 dB beyond it). Model and estimates are refined over the <b>Quality</b> passes.</li>
+<li>Restored peaks rise above the old clip level: <b>Output Gain</b> (default −3 dB) makes room, and <b>AUTO GAIN</b> lowers the output further, ahead of time, whenever a restored peak would exceed 0 dBFS (only ever down).</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Auto / Threshold</td><td>Automatic detection of digital clipping, or a manual clip level (−24 to 0 dBFS).</td></tr>
+<tr><td>Quality</td><td>1–8 passes; 3 is a good default, more helps most material at more CPU.</td></tr>
+<tr><td>Output Gain · Auto Gain</td><td>Level after restoration; automatic headroom below 0 dBFS.</td></tr>
+<tr><td>Headphones</td><td>Output restored only: hear just what is added back.</td></tr>
+</table>
+<div class="note">Measured on speech and music clipped 1 / 3 / 6 / 10 dB below their peak: the error on the clipped samples drops by a median of 20 / 12 / 10 / 8 dB; unclipped samples were unchanged in every case. A voice with very sharp glottal pulses clipped only at its pulse tips gains little. Latency 64 ms.</div>
+
+<!-- ================================================================== Fix Noise -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Noise – Noise reduction</h2>
+<p class="tag">Lowers steady background noise – hiss, air conditioning, room tone, fan and computer noise including their tones – while the voice or the music stays as it is.</p>
+<img class="shot" src="../v2/fixnoise.png">
+<h3>How it works</h3>
+<ul>
+<li>The signal is analysed in about 2 000 frequency bands. Each band is lowered by up to <b>Reduction</b> wherever it holds only noise, and left alone where voice or music is present – a smooth decision, not a gate.</li>
+<li>The noise has to be known. <b>ADAPTIVE</b> estimates it continuously from the quiet moments of every band (it follows slowly changing noise within about 3 s). For music, or whenever the noise is steady, use <b>LEARN</b>: switch it on during a passage with noise only (a second or more), switch it off – the profile is stored with the session and <b>LEARNED</b> is selected.</li>
+<li>Steady tones in the noise (hum, whine, fan tones) are recognised in the profile and get their own <b>Tonal Reduction</b>, which can go deeper than the broadband part.</li>
+<li>The display shows input (grey), output (amber) and the noise estimate or learned profile (red). The white line below is the <b>reduction curve</b>: drag a point down for more reduction at that frequency, up for less (±12 dB); double-click or Alt-click resets a point.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Adaptive / Learned · Learn</td><td>Where the noise profile comes from; LEARN records a new profile.</td></tr>
+<tr><td>Reduction</td><td>0–40 dB, default 12 dB. 6–12 dB sounds natural; more becomes audible on the signal.</td></tr>
+<tr><td>Tonal Reduction</td><td>0–40 dB for the tonal parts of the noise (default 20 dB).</td></tr>
+<tr><td>Threshold</td><td>−10 to +10 dB: scales the noise estimate. Higher catches more noise but starts to touch quiet signal.</td></tr>
+<tr><td>Artifact Control</td><td>Smoothing against “musical noise” (a twittering residue): higher is smoother.</td></tr>
+<tr><td>Headphones</td><td>Output noise only: hear just what is taken out – there should be no voice or music in it.</td></tr>
+</table>
+<div class="note">Measured on speech and music with white, pink and fan noise: at 0 dB SNR the signal-to-distortion ratio improves by a median of 5–6 dB, at 10 dB SNR by 3–5 dB; the remaining noise sits at the set reduction without musical noise. On music at high SNR the adaptive mode costs a little – learn a profile there (median +3.5 dB at 20 dB SNR instead of −0.9 dB). Latency 43 ms at 44.1 / 48 kHz.</div>
+
 <!-- ================================================================== Tech -->
 <h2>Technical data &amp; support</h2>
 <table>
@@ -409,7 +519,9 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Bands</td><td>Bnd1</td><td>CompareSend</td><td>CmpS</td></tr>
 <tr><td>Ceiling</td><td>Cei1</td><td>Hours</td><td>Hrs1</td></tr>
 <tr><td>Fix Hum</td><td>FxHm</td><td>Fix Plosive</td><td>FxPl</td></tr>
-<tr><td>Fix Breath</td><td>FxBr</td><td></td><td></td></tr>
+<tr><td>Fix Breath</td><td>FxBr</td><td>Fix Click</td><td>FxCk</td></tr>
+<tr><td>Fix Crackle</td><td>FxCr</td><td>Fix Clip</td><td>FxCl</td></tr>
+<tr><td>Fix Noise</td><td>FxNs</td><td>Fix (suite)</td><td>FxSu</td></tr>
 </table>
 <h3>Troubleshooting</h3>
 <ul>
