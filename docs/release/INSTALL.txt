@@ -1,0 +1,23 @@
+SEB AUDIO 2.0
+=============
+
+INSTALL
+1. Double-click "SebAudio-2.0.0-macOS.pkg" and follow the installer.
+   On "Installation Type" choose the formats (Audio Unit / VST3) and which plug-ins to install.
+2. Restart your DAW. In Logic Pro the plug-ins appear under Audio Units > Seb Audio.
+
+If macOS says the installer "cannot be opened": right-click (Ctrl-click) the .pkg > Open,
+or System Settings > Privacy & Security > "Open Anyway".
+
+Manual install: copy the bundles from "Plug-ins (manual install)" to
+  Audio Unit: /Library/Audio/Plug-Ins/Components
+  VST3:       /Library/Audio/Plug-Ins/VST3
+
+Plug-ins do not show up in Logic? Logic Pro > Settings > Plug-in Manager > "Reset & Rescan Selection".
+
+UNINSTALL
+Delete the bundles starting with "SebAudio_" (SebAudio_PEQ, SebAudio_Ess, SebAudio_Calm, SebAudio_Bands, SebAudio_Ceiling, SebAudio_Press, SebAudio_Rider,
+SebAudio_Compare, SebAudio_CompareSend) from the two folders above.
+
+Requirements: macOS 11 or later, Apple Silicon or Intel, 64-bit AU or VST3 host.
+Full documentation: SebAudio-Manual.pdf

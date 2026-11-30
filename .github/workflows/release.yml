@@ -1,0 +1,70 @@
+# Builds the Seb Audio bundle on a macOS runner: universal AU + VST3, installer .pkg, manual, zip.
+# Run it by hand (Actions tab -> "Release build" -> Run workflow) or push a tag like v2.0.0 (then a GitHub release is created).
+# Optional secrets for Developer-ID signing + notarization (otherwise ad-hoc signed):
+#   MACOS_CERT_P12 (base64 of a .p12 with "Developer ID Application" + "Developer ID Installer"), MACOS_CERT_PASSWORD,
+#   SIGN_APP, SIGN_PKG (certificate names), APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
+name: Release build
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional: create / update a GitHub release with this tag (e.g. v2.0.0)'
+        required: false
+        default: ''
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      HAS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import signing certificates
+        if: env.HAS_CERT == 'true'
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          echo "$MACOS_CERT_P12" | base64 --decode > cert.p12
+          security create-keychain -p ci build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p ci build.keychain
+          security import cert.p12 -k build.keychain -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productsign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
+          rm cert.p12
+      - name: Build, test and package
+        env:
+          RUN_TESTS: ON
+          SIGN_APP: ${{ secrets.SIGN_APP }}
+          SIGN_PKG: ${{ secrets.SIGN_PKG }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          [ -n "$SIGN_APP" ] || unset SIGN_APP
+          [ -n "$SIGN_PKG" ] || unset SIGN_PKG
+          tools/release/package_macos.sh
+      - name: Validate Audio Units
+        run: |
+          sudo installer -pkg dist/*.pkg -target /
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          for c in Peq1 Ess1 Clm1 Bnd1 Cei1 Prs1 Rdr1 Cmp1 CmpS; do auval -v aufx $c SbAu > auval_$c.txt || { tail -40 auval_$c.txt; exit 1; }; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SebAudio-macOS
+          path: dist/*.zip
+      - name: GitHub release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber
+          else
+            gh release create "$TAG" dist/*.zip --target "$GITHUB_SHA" --title "Seb Audio $TAG" --notes-file docs/release/RELEASE_NOTES.md
+          fi

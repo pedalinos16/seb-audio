@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Seb Audio – User Manual</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+:root { --ink:#1b1f27; --muted:#5b6472; --line:#dfe3ea; --accent:#3a7bd5; }
+body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+h1 { font-size: 26pt; margin: 0 0 4px; letter-spacing: .02em; }
+h2 { font-size: 17pt; margin: 0 0 2px; page-break-before: always; padding-top: 4px; }
+h2 .sig { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:8px; vertical-align: 2px; }
+h3 { font-size: 12pt; margin: 18px 0 4px; }
+p.tag { color: var(--muted); margin: 0 0 12px; font-size: 11pt; }
+img.shot { width: 100%; border-radius: 8px; border: 1px solid #c9ced8; margin: 6px 0 10px; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.5pt; page-break-inside: auto; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+th { background: #f3f5f8; font-weight: 600; }
+tr { page-break-inside: avoid; }
+td:first-child { white-space: nowrap; font-weight: 600; }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+.cover .brand { font-size: 13pt; letter-spacing: .3em; color: var(--muted); font-weight: 700; }
+.cover .by { font-style: italic; color: var(--muted); margin-bottom: 30px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; margin-top: 18px; }
+.grid div b { display:block; }
+.note { background: #f3f6fb; border-left: 3px solid var(--accent); padding: 6px 10px; margin: 8px 0; }
+ul { margin: 4px 0 8px 18px; padding: 0; } li { margin: 2px 0; }
+kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-radius: 3px; padding: 0 4px; background:#f6f7f9; }
+.toc li { margin: 3px 0; }
+</style></head><body>
+
+<section class="cover">
+  <div class="brand">SEB AUDIO</div>
+  <h1>User Manual</h1>
+  <div class="by">Version 2.0</div>
+  <p>Nine audio plug-ins for mixing and mastering, in Audio Unit and VST3 format for macOS.</p>
+  <div class="grid">
+    <div><b>PEQ</b>24-band dynamic parametric EQ</div>
+    <div><b>Ess</b>De-esser with spectral processing</div>
+    <div><b>Calm</b>Dynamic resonance suppressor</div>
+    <div><b>Bands</b>Multiband dynamics, up to 6 free bands</div>
+    <div><b>Ceiling</b>True-peak mastering limiter with loudness metering</div>
+    <div><b>Press</b>Compressor with 14 styles and side-chain EQ</div>
+    <div><b>Rider</b>Automatic vocal leveler with automation write</div>
+    <div><b>Compare + CompareSend</b>Reference-track comparison</div>
+  </div>
+</section>
+
+<h2 style="page-break-before: always">Contents</h2>
+<ol class="toc">
+  <li>Getting started (installation, common controls)</li>
+  <li>PEQ – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
+  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li>
+  <li>Factory presets</li><li>Technical data &amp; support</li>
+</ol>
+
+<h3>Installation</h3>
+<ul>
+  <li>Open <b>SebAudio-2.0.0-macOS.pkg</b> and follow the installer. On the <b>Installation Type</b> page you choose the formats (Audio Unit and/or VST3) and, inside each, which plug-ins to install.</li>
+  <li>Audio Units go to <code>/Library/Audio/Plug-Ins/Components</code>, VST3 to <code>/Library/Audio/Plug-Ins/VST3</code>.</li>
+  <li>Restart your DAW. In Logic Pro the plug-ins appear under <b>Audio Units → Seb Audio</b>. If they do not show up: Logic Pro → Settings → Plug-in Manager → “Reset &amp; Rescan Selection”.</li>
+  <li>Manual installation: copy the bundles from the folder “Plug-ins (manual install)” into the folders above.</li>
+  <li>Requirements: macOS 11 or later, Apple Silicon or Intel, a 64-bit AU or VST3 host.</li>
+</ul>
+
+<h3>Controls shared by all plug-ins</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Header</td><td>Plug-in name in its signature colour; on the right <b>Undo</b>, <b>Redo</b>, <b>A / B / COPY</b> and <b>Bypass</b> (power symbol, red = bypassed).</td></tr>
+<tr><td>Presets</td><td>Menu left of Undo: factory presets grouped by Vocal, Drums, Guitar, Bass, Keys, Mix Bus, Master and more. They also appear in your DAW's preset menu (Logic: “Factory” presets). <b>Default</b> resets every parameter. Presets are starting points – adjust threshold and gain to your material.</td></tr>
+<tr><td>A / B / COPY</td><td>Two complete settings. Click A or B to switch, COPY copies the current settings to the other slot.</td></tr>
+<tr><td>Knobs</td><td>Drag up/down. <b>Double-click</b> to type a value. <kbd>Alt</kbd>/<kbd>Option</kbd>-click resets to the default.</td></tr>
+<tr><td>Status bar</td><td>Global settings (oversampling, processing mode, output, …) and the latency reported to the host.</td></tr>
+<tr><td>Window size</td><td>Drag the bottom-right corner; the size is saved with the session.</td></tr>
+<tr><td>Automation</td><td>Every parameter can be automated. Latency is always reported to the host for delay compensation.</td></tr>
+</table>
+
+<!-- ================================================================== PEQ -->
+<h2><span class="sig" style="background:#4fc3f7"></span>PEQ – Dynamic EQ</h2>
+<p class="tag">24-band parametric equalizer with analog-matched curves, dynamic bands, three phase modes and a real-time analyzer.</p>
+<img class="shot" src="../v2/peq.png">
+<h3>Working in the display</h3>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Double-click empty area</td><td>Creates a bell band at that frequency and gain.</td></tr>
+<tr><td>Click + drag empty area</td><td>Creates a band and drags it immediately.</td></tr>
+<tr><td>Drag a band dot</td><td>Frequency (left/right) and gain (up/down). <kbd>Shift</kbd> = fine.</td></tr>
+<tr><td>Mouse wheel on a dot</td><td>Q (bandwidth). <kbd>Shift</kbd> = fine.</td></tr>
+<tr><td>Double-click a dot</td><td>Band on/off.</td></tr>
+<tr><td><kbd>Alt</kbd>-click a dot</td><td>Deletes the band.</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>-click and hold</td><td>Solos the band while held (you hear only the frequency range it acts on).</td></tr>
+<tr><td>Right-click a dot</td><td>Menu: type, slope, stereo placement, enable, delete.</td></tr>
+<tr><td>Click a band curve</td><td>Selects that band.</td></tr>
+</table>
+<h3>Band panel</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>Type</td><td>8 shapes</td><td>Bell, Low Shelf, High Shelf, Low Cut, High Cut, Notch, Band Pass, Tilt Shelf.</td></tr>
+<tr><td>FREQ / GAIN / Q</td><td>10 Hz–30 kHz / ±30 dB / 0.025–40</td><td>Centre or corner frequency, gain, bandwidth.</td></tr>
+<tr><td>Slope</td><td>6–96 dB/oct</td><td>Steepness of cuts and shelves.</td></tr>
+<tr><td>Placement</td><td>Stereo, Left, Right, Mid, Side</td><td>Which part of the stereo signal the band processes.</td></tr>
+<tr><td>S (solo)</td><td>–</td><td>Hear only the range the band acts on.</td></tr>
+<tr><td>ON</td><td>–</td><td>Band on/off.</td></tr>
+<tr><td>DYNAMIC</td><td>–</td><td>Turns the band into a dynamic EQ band (bell, shelves, tilt).</td></tr>
+<tr><td>RANGE</td><td>±30 dB</td><td>Additional gain applied when the signal exceeds the threshold (negative = cut, positive = boost).</td></tr>
+<tr><td>THRESHOLD / AUTO</td><td>−80…0 dB</td><td>Level at which the dynamic gain starts; AUTO follows the signal level.</td></tr>
+<tr><td>ATTACK / RELEASE</td><td>0.1–200 ms / 5–3000 ms</td><td>Reaction speed of the dynamic band.</td></tr>
+<tr><td>KNEE</td><td>0–24 dB</td><td>Softness of the transition around the threshold.</td></tr>
+<tr><td>SIDECHAIN</td><td>–</td><td>Detection from the host's side-chain input instead of the band's own signal.</td></tr>
+</table>
+<h3>Status bar</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>ANALYZER · PRE · POST · SC</td><td>Real-time spectrum of the input, the output and the side chain.</td></tr>
+<tr><td>Range</td><td>Display scale: 3, 6, 12 or 30 dB.</td></tr>
+<tr><td>Processing</td><td><b>Zero Latency</b> (analog-matched minimum phase, no latency) · <b>Natural Phase</b> (analog phase response, ≈3 ms latency) · <b>Linear Phase</b> (no phase shift; resolution Low…Max, 27–352 ms latency at 48 kHz).</td></tr>
+<tr><td>Output</td><td>Output gain ±36 dB.</td></tr>
+</table>
+<div class="note">Tip: Linear Phase “High” or “Max” gives the most accurate low end. Dynamic bands react fastest in Zero Latency and Natural Phase.</div>
+
+<!-- ================================================================== Ess -->
+<h2><span class="sig" style="background:#c58bff"></span>Ess – De-esser</h2>
+<p class="tag">Detects sibilants by their character, not just by level, and reduces them in wide band, split band or spectral mode.</p>
+<img class="shot" src="../v2/ess.png">
+<h3>Display</h3>
+<p>The scrolling waveform shows the last seconds of audio, mirrored around the centre line. Grey is the signal, the <b>violet</b> part is what Ess removes. Each reduced sibilant is labelled with its reduction (STATS). The two violet <b>threshold lines</b> can be dragged directly. Meters on the right: IN, OUT, gain reduction (GR).</p>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>THRESHOLD</td><td>−60…0 dB</td><td>Detection level. The green ring shows the current detection level.</td></tr>
+<tr><td>AUTO</td><td>–</td><td>Threshold follows the vocal level: the same de-essing in quiet and loud passages.</td></tr>
+<tr><td>Headphones</td><td>–</td><td>Delta: hear only what is removed.</td></tr>
+<tr><td>RANGE</td><td>0–24 dB</td><td>Maximum reduction.</td></tr>
+<tr><td>Band strip</td><td>2–20 kHz</td><td>Detection band (drag the two handles). AUDITION lets you hear the detection band.</td></tr>
+<tr><td>MODE</td><td>Single Vocal / Allround</td><td>Single Vocal recognises sibilants by noisiness, periodicity and spectrum – vowels stay untouched. Allround works like a high-frequency limiter for any source.</td></tr>
+<tr><td>PROCESSING</td><td>Wide / Split / Spectral</td><td>Wide band: whole signal; Split band: only above the detection band (linear phase); Spectral: only the frequencies of the sibilant itself, air and harmonics stay.</td></tr>
+<tr><td>SIDE CHAIN</td><td>In / Ext</td><td>Detection from the host's side-chain input.</td></tr>
+<tr><td>LEARN</td><td>–</td><td>Listens for 10 s and sets detection band and threshold from the sibilants found.</td></tr>
+<tr><td>STATS</td><td>–</td><td>Labels each sibilant and shows count, average and maximum reduction.</td></tr>
+<tr><td>STEREO LINK + mode</td><td>0–100 %; Stereo / Mid / Side</td><td>Linked or independent channels; process mid or side only.</td></tr>
+<tr><td>LOOKAHEAD (power)</td><td>0–15 ms</td><td>Catches the onset of a sibilant. Off = zero latency.</td></tr>
+<tr><td>S / SH</td><td>0–100 %</td><td>Separate strength for bright “s” and darker “sh” sounds. For “sh”, lower the detection band to about 2 kHz.</td></tr>
+<tr><td>Oversampling · Input · Output</td><td>Off/2×/4× · ±24 dB · ±24 dB</td><td>Status bar.</td></tr>
+</table>
+
+<!-- ================================================================== Calm -->
+<h2><span class="sig" style="background:#6fe3c1"></span>Calm – Resonance suppressor</h2>
+<p class="tag">Finds harsh, ringing resonances in real time and reduces only them – frequency by frequency, moment by moment.</p>
+<img class="shot" src="../v2/calm.png">
+<h3>Display</h3>
+<p>Grey: input spectrum. <b>Mint</b>, hanging from the centre line: the current reduction. White curve: the depth curve, which sets how strongly each frequency range is treated – drag its six nodes (up = more, down = less; wheel = width). <kbd>Alt</kbd>-click a node to hear what that band removes. Grey notches are frozen resonances. The info box shows harshness, average and maximum cut and a suggestion.</p>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>MODE</td><td>Soft / Hard</td><td>Soft: gentle and musical. Hard: firmer, more precise.</td></tr>
+<tr><td>DEPTH</td><td>0–20</td><td>Overall amount of reduction.</td></tr>
+<tr><td>DETAIL</td><td>0–10</td><td>How narrow the treated resonances are (higher = more surgical).</td></tr>
+<tr><td>ATTACK / RELEASE</td><td>0.5–100 ms / 5–500 ms</td><td>Reaction speed.</td></tr>
+<tr><td>HARMONIC</td><td>0–100 %</td><td>Harmonic protect: keeps the moving harmonics of a voice or instrument, cuts only stationary resonances.</td></tr>
+<tr><td>MIX · OUTPUT</td><td>0–100 % · ±24 dB</td><td>Parallel blend and output level.</td></tr>
+<tr><td>STEREO, LINK, FOCUS</td><td>L/R or M/S; 0–100 %; ±100 %</td><td>Channel mode, how much channels share their reduction, emphasis on one channel.</td></tr>
+<tr><td>TILT</td><td>±100 %</td><td>Detail, attack and release can differ between low and high frequencies.</td></tr>
+<tr><td>MAX CUT · WET TRIM</td><td>0–40 dB · ±24 dB</td><td>Limits the deepest cut; level of the processed signal.</td></tr>
+<tr><td>LEARN</td><td>–</td><td>Listens 10 s and places the depth-curve nodes on the resonances found.</td></tr>
+<tr><td>FREEZE / CLEAR</td><td>–</td><td>Turns constant resonances into fixed notches; the dynamic part then handles the rest.</td></tr>
+<tr><td>Delta · AUTO GAIN</td><td>–</td><td>Hear only what is removed · compensate the level lost (max ±12 dB) for fair comparisons.</td></tr>
+<tr><td>Side chain In / Ext</td><td>–</td><td>Detection from the host's side-chain input.</td></tr>
+<tr><td>Resolution · Quality · Phase</td><td>Low/Normal/High · Normal/High/Ultra · Minimum/Linear</td><td>Frequency resolution (latency 21–85 ms at 48 kHz), processing quality, phase behaviour.</td></tr>
+<tr><td>LOW LATENCY</td><td>–</td><td>Zero latency for tracking; slightly less precise in the low end.</td></tr>
+</table>
+
+<!-- ================================================================== Bands -->
+<h2><span class="sig" style="background:#ffa94d"></span>Bands – Multiband dynamics</h2>
+<p class="tag">Up to six freely placed bands, each a compressor, limiter, expander, gate or upward compressor – without crossover side effects.</p>
+<img class="shot" src="../v2/bands.png">
+<h3>Working in the display</h3>
+<table>
+<tr><th>Action</th><th>Result</th></tr>
+<tr><td>Double-click empty area</td><td>Creates a band.</td></tr>
+<tr><td>Drag a band sideways</td><td>Moves it; drag its edges to change the width (snaps to neighbours).</td></tr>
+<tr><td>Drag up / down</td><td>Threshold (the glowing line; the small marker shows the detected level).</td></tr>
+<tr><td>Mouse wheel · <kbd>Cmd</kbd>+wheel</td><td>Range · ratio. <kbd>Shift</kbd> = fine.</td></tr>
+<tr><td>Double-click a band · right-click</td><td>Band bypass · band menu. <kbd>Delete</kbd> removes the selected band.</td></tr>
+</table>
+<h3>Band panel</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>Mode</td><td>Compress, Limit, Expand, Gate, Upward</td><td>Dynamics type of the band.</td></tr>
+<tr><td>Stereo · Slope</td><td>Stereo/Mid/Side · 6–48 dB/oct</td><td>Which signal part, steepness of the band edges.</td></tr>
+<tr><td>THRESHOLD · RATIO · RANGE · KNEE</td><td>−80…0 dB · 1:1–∞:1 · 0–30 dB · 0–30 dB</td><td>Static curve of the band.</td></tr>
+<tr><td>ATTACK · RELEASE · LOOKAHEAD</td><td>0.1–500 ms · 5–5000 ms · 0–20 ms</td><td>Timing.</td></tr>
+<tr><td>GAIN · LINK</td><td>±30 dB · 0–100 %</td><td>Band output gain, stereo link.</td></tr>
+<tr><td>TRIGGER + TRIG LOW/HIGH</td><td>10 Hz–30 kHz</td><td>Detect in a different range than the one processed (e.g. a kick ducking the highs).</td></tr>
+<tr><td>EXT SC</td><td>–</td><td>Detection from the host's side-chain input.</td></tr>
+<tr><td>SOLO · MUTE · BYPASS · DELETE</td><td>–</td><td>Per band.</td></tr>
+<tr><td>MIX · OUTPUT</td><td>0–200 % · ±36 dB</td><td>Global blend (above 100 % = exaggerated) and output.</td></tr>
+</table>
+<h3>Status bar</h3>
+<p><b>Processing</b>: Dynamic Phase (default, zero latency, signal untouched where no gain change happens) · Linear Phase (no phase shift, 2560 samples latency at 48 kHz) · Minimum Phase (crossover based, zero latency). <b>Oversampling</b> Off/2×/4×. <b>Analyzer</b> Off/Pre/Post/Pre+Post and FREEZE.</p>
+
+<!-- ================================================================== Ceiling -->
+<h2><span class="sig" style="background:#ff6b81"></span>Ceiling – Limiter</h2>
+<p class="tag">Transparent to loud mastering limiting with true-peak control, up to 32× oversampling, dither and full loudness metering.</p>
+<img class="shot" src="../v2/ceiling.png">
+<h3>Display and meters</h3>
+<p>The scrolling display shows input (dark), output (light) and the gain reduction from the top (rose), with the deepest reduction of each section labelled. On the right: output peak meters with ceiling marker, gain-reduction meter, loudness bar with selectable scale (LUFS, EBU +9, EBU +18, K-12, K-14, K-20) and Short-term/Momentary mode, and the read-outs Momentary, Short-term, Integrated, Range, True peak and Max M. RESET clears integrated values and holds.</p>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>STYLE</td><td>8 styles</td><td>Transparent, Punchy, Dynamic, Allround, Aggressive, Modern (default), Bus, Safe – the description below the selector explains each.</td></tr>
+<tr><td>GAIN</td><td>0–30 dB</td><td>Drive into the limiter (= loudness).</td></tr>
+<tr><td>OUTPUT LEVEL</td><td>−30…0 dB</td><td>The ceiling: the output never exceeds this level (dBTP with TRUE PEAK on).</td></tr>
+<tr><td>LOOKAHEAD · ATTACK · RELEASE</td><td>0–5 ms · 0–1000 ms · 1–1000 ms</td><td>Advanced timing; the style adapts the release to the material.</td></tr>
+<tr><td>TRANS. LINK · REL. LINK</td><td>0–100 %</td><td>Stereo link for transients and release.</td></tr>
+<tr><td>UNITY GAIN · Headphones</td><td>–</td><td>Output level = −Gain to judge limiting at matched loudness · audition: hear what is removed.</td></tr>
+<tr><td>Oversampling · TRUE PEAK · DC</td><td>Off–32× · – · –</td><td>Status bar. True peak follows ITU-R BS.1770-4. DC removes DC offset.</td></tr>
+<tr><td>Dither · Noise shaping</td><td>Off/16/24 bit · Optimized/Moderate/Strong</td><td>Apply only on the final master at the target bit depth.</td></tr>
+<tr><td>Display · COMPACT</td><td>Fast/Slow/Very slow/Off</td><td>Display speed; compact window without the display.</td></tr>
+</table>
+<div class="note">Typical streaming master: Style “Modern”, TRUE PEAK on, Output Level −1.0 dB, raise GAIN until the integrated loudness reaches your target.</div>
+
+<!-- ================================================================== Press -->
+<h2><span class="sig" style="background:#8be37a"></span>Press – Compressor</h2>
+<p class="tag">Versatile compressor with 14 characters, lookahead, saturation and a fully featured side-chain EQ.</p>
+<img class="shot" src="../v2/press.png">
+<h3>Display</h3>
+<p>Left: the transfer curve (knee view) with the live level dot and the side-chain level ring. Middle: scrolling level history – input (dark), output (white line), gain reduction (green, from the top). Right: IN, OUT, GR and LUFS meters. <b>SC EQ</b> replaces the history with the side-chain EQ editor.</p>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>STYLE</td><td>14 styles</td><td>Clean, Classic, Opto, Vocal, Mastering, Bus, Punch, Pumping, Versatile, Smooth, Op-El, Vari-Mu, Upward, TTM (three-band up/down) – each with its own detector and release behaviour.</td></tr>
+<tr><td>THRESHOLD · RATIO</td><td>−60…0 dB · 1:1–∞:1</td><td>Main compression controls.</td></tr>
+<tr><td>KNEE · RANGE</td><td>0–72 dB · 0–60 dB</td><td>Softness · maximum gain reduction.</td></tr>
+<tr><td>ATTACK · RELEASE · HOLD</td><td>0.005–250 ms · 5–2500 ms · 0–500 ms</td><td>Timing; AUTO RELEASE adapts to the program.</td></tr>
+<tr><td>LOOKAHEAD · LA MAX</td><td>0–20 ms each</td><td>Lookahead time; LA MAX fixes the latency so lookahead can be automated without latency jumps.</td></tr>
+<tr><td>CHARACTER · DRIVE · POST</td><td>Off/Tube/Diode/Bright · 0–24 dB</td><td>Saturation before (or with POST after) the compression.</td></tr>
+<tr><td>MAKEUP · AUTO GAIN · DRY/WET · OUTPUT</td><td>±36 dB · – · 0–100 % · ±36 dB</td><td>Level and parallel compression.</td></tr>
+<tr><td>LINK · Stereo</td><td>0–100 % · Stereo, Mid/Side, Mid only, Side only, Mid&gt;Side, Side&gt;Mid</td><td>Stereo behaviour (“Mid&gt;Side” = mid triggers side, etc.).</td></tr>
+<tr><td>Side chain In/Ext · SC EQ · Listen</td><td>–</td><td>External side chain, a 6-band side-chain EQ (bell, shelves, cuts, notch, band pass, tilt, brickwall, all-pass) and side-chain listen.</td></tr>
+<tr><td>Oversampling</td><td>Off–32×</td><td>Status bar.</td></tr>
+</table>
+
+<!-- ================================================================== Rider -->
+<h2><span class="sig" style="background:#ffd25e"></span>Rider – Vocal leveler</h2>
+<p class="tag">Rides the vocal level like an engineer on the fader – live, or written to your host's automation.</p>
+<img class="shot" src="../v2/rider.png">
+<h3>Quick start</h3>
+<ol>
+<li>Insert Rider on the vocal track. Optional: send the instrumental bus to Rider's side-chain input (“music”).</li>
+<li>Set <b>VOCAL SENS</b> so the “vocal” LED lights on words, not on breaths or spill.</li>
+<li>Set <b>TARGET</b> to the level the vocal should sit at, then <b>MUSIC SENS</b> (how much the vocal follows the music).</li>
+<li>Limit the fader with <b>RANGE MIN / MAX</b>; choose <b>SLOW</b> or <b>FAST</b>.</li>
+</ol>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>MODE</td><td>Off / Write / Read</td><td><b>Off</b>: rides live. <b>Write</b>: arm the track for automation write and play – the ride is recorded on the “Rider Fader” lane. <b>Read</b>: the fader follows that automation (edit it in your host).</td></tr>
+<tr><td>SPEED</td><td>Slow / Fast</td><td>Detection and riding speed.</td></tr>
+<tr><td>Rider fader</td><td>±24 dB</td><td>Shows the ride; grab it to override by hand – riding resumes on release. Double-click = 0 dB. The glowing area is the allowed range.</td></tr>
+<tr><td>TARGET</td><td>−42…0 dB</td><td>Desired vocal level.</td></tr>
+<tr><td>VOCAL SENS · MUSIC SENS</td><td>±12 dB each</td><td>When the vocal counts as present · how strongly the target follows the music.</td></tr>
+<tr><td>RANGE MIN · MAX</td><td>−24…0 dB · 0…+24 dB</td><td>Maximum cut and boost.</td></tr>
+<tr><td>LOOKAHEAD · OUTPUT</td><td>0–50 ms · ±24 dB</td><td>Earlier reaction (adds latency) · output level.</td></tr>
+<tr><td>MUSIC SIDE CHAIN</td><td>–</td><td>Use the side-chain input as the music reference.</td></tr>
+</table>
+
+<!-- ================================================================== Compare -->
+<h2><span class="sig" style="background:#9aa8ff"></span>Compare – Reference comparison</h2>
+<p class="tag">Compare your mix with up to 12 reference tracks at matched loudness, aligned, looped, and analysed for tonal balance, width and punch.</p>
+<img class="shot" src="../v2/compare.png">
+<h3>Quick start</h3>
+<ol>
+<li>Put <b>Compare</b> last on the master bus (after metering, before any speaker or headphone correction).</li>
+<li>Drop up to 12 audio files onto the waveform or click <b>+ ADD REFERENCE TRACKS</b> (WAV, AIFF, FLAC, MP3, M4A).</li>
+<li>Switch <b>ORIGINAL / REFERENCE</b> (or press the left-arrow key) – with a 20 ms crossfade, while the host plays.</li>
+</ol>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>FREE / MIRROR</td><td>Free: click the waveform to jump, drag to create loops (snapped to the tempo grid), click inside a loop to (de)activate it, drag its edges, × deletes. Mirror: the reference follows the host position (for other versions of the same song).</td></tr>
+<tr><td>LEVEL MATCH</td><td>Match to Original / Match to Quietest / All to −14 LUFS, for the selected or all tracks. Moving the gain slider by hand turns matching off (double-click = 0 dB). Turn it off before bouncing with the last two modes – they change the original's level.</td></tr>
+<tr><td>TRACK ALIGN</td><td>Automatically finds where your original sits inside a reference that is another version of the same song (play the original for a few seconds first), or set the offset by hand (+ MIX to hear both).</td></tr>
+<tr><td>Meters</td><td>Peak (or dBTP) on the left, integrated or short-term LUFS on the right – original (blue) and reference (orange). RESET clears them.</td></tr>
+<tr><td>Analysis display</td><td>White <b>level line</b>: how to EQ your original to reach the reference's tonal balance (above 0 dB = boost). Blue shape: <b>stereo width</b> per frequency. <b>Punch dots</b>: how compressed each octave is compared to the reference. Hover for values, <kbd>Cmd</kbd>-click to freeze the line, click to <b>solo</b> a frequency range.</td></tr>
+<tr><td>Gear · COMPACT</td><td>Settings (refresh time 3 s / 10 s / integrated, EQ difference view, …) · compact window.</td></tr>
+</table>
+<h3>CompareSend</h3>
+<p>Put <b>CompareSend</b> <i>before</i> a plug-in chain and Compare <i>after</i> it: the “REFERENCE SEND” tab then compares before vs. after, with level match, alignment, meters and analysis – ideal to check whether your processing really improves the sound at equal loudness.</p>
+
+<h2>Factory presets</h2>
+<p class="tag">102 presets across seven plug-ins. Choose them from the menu in the plug-in header or from your DAW's preset menu.</p>
+<table><tr><th>Plug-in</th><th>Presets</th></tr>
+<tr><td>PEQ</td><td><b>Vocal</b>: Clean Lead, Warm Lead, Air & Presence, Dynamic De-Box, Backing Vocals, Podcast / Speech<br><b>Drums</b>: Kick Punch, Snare Body & Crack, Toms, Overheads, Drum Bus<br><b>Guitar</b>: Acoustic, Electric Rhythm, Electric Lead<br><b>Bass</b>: Electric Bass, Synth Bass<br><b>Keys</b>: Piano, Pad Clean-Up<br><b>Mix Bus</b>: Gentle Smile<br><b>Master</b>: Low Cut & Air, Linear Phase Tone<br><b>Utility</b>: Mono Bass (Side Low Cut)</td></tr>
+<tr><td>Ess</td><td><b>Vocal</b>: Female Lead, Male Lead, Gentle (Spectral), Strong, S & SH, Rap, Backing Vocals, Dynamic Performance (Auto)<br><b>Speech</b>: Podcast<br><b>Drums</b>: Hi-Hats & Cymbals<br><b>Guitar</b>: Acoustic Strings<br><b>Mix Bus</b>: Smooth Highs<br><b>Master</b>: Subtle De-Harsh</td></tr>
+<tr><td>Calm</td><td><b>Vocal</b>: Smooth, Harsh Fix, Rap / Aggressive, Sibilance & Air<br><b>Drums</b>: Drum Bus, Overheads & Cymbals, Snare Ring<br><b>Guitar</b>: Acoustic, Electric Fizz<br><b>Bass</b>: Mud Control<br><b>Keys</b>: Piano<br><b>Mix Bus</b>: Gentle<br><b>Master</b>: Transparent</td></tr>
+<tr><td>Bands</td><td><b>Vocal</b>: Mud & Harsh Control, Proximity Control, Multiband De-Ess<br><b>Drums</b>: Drum Bus Glue, Kick Tighten, Snare Ring Tamer, Room Upward<br><b>Bass</b>: Even Low End<br><b>Guitar</b>: Acoustic Boom, Electric Harshness<br><b>Mix Bus</b>: Gentle 3-Band<br><b>Master</b>: Transparent 4-Band<br><b>Utility</b>: Tame Side Lows, Low Rumble Gate</td></tr>
+<tr><td>Ceiling</td><td><b>Master</b>: Streaming (-1 dBTP), Transparent, Loud Pop / Rock, EDM / Club, Dynamic / Acoustic, Punchy Hip-Hop, CD 16-bit Final, Broadcast Safe<br><b>Drums</b>: Drum Bus Glue, Transient Catcher<br><b>Bass</b>: Even Bass<br><b>Vocal</b>: Peak Safety</td></tr>
+<tr><td>Press</td><td><b>Vocal</b>: Lead Pop, Smooth Leveler, Aggressive Rap, Warm Tube, Parallel Thickener<br><b>Drums</b>: Kick Punch, Snare Snap, Drum Bus Glue, Room Crush, Parallel Smash<br><b>Bass</b>: Even Bass, Punchy Bass<br><b>Guitar</b>: Acoustic, Electric Sustain<br><b>Keys</b>: Piano Gentle<br><b>Mix Bus</b>: Glue 2:1<br><b>Master</b>: Transparent, Vari-Mu Warmth<br><b>FX</b>: Sidechain Pump, Upward Detail</td></tr>
+<tr><td>Rider</td><td><b>Vocal</b>: Pop Lead, Ballad, Rap / Fast, Rock / Dense Mix, Backing Vocals, Gentle Touch-Up<br><b>Speech</b>: Podcast, Voice-Over</td></tr>
+</table>
+
+<!-- ================================================================== Tech -->
+<h2>Technical data &amp; support</h2>
+<table>
+<tr><th>Item</th><th>Details</th></tr>
+<tr><td>Formats</td><td>Audio Unit (AUv2) and VST3, 64-bit, universal binary (Apple Silicon + Intel)</td></tr>
+<tr><td>System</td><td>macOS 11 or later</td></tr>
+<tr><td>Sample rates</td><td>44.1–192 kHz</td></tr>
+<tr><td>Channels</td><td>Mono and stereo; side-chain input on PEQ, Ess, Calm, Bands, Press, Rider and Compare</td></tr>
+<tr><td>Latency</td><td>Reported to the host in every mode; zero-latency modes available in PEQ, Ess, Calm, Bands, Press and Rider</td></tr>
+<tr><td>Precision</td><td>64-bit internal processing; settings and window size are stored with the session</td></tr>
+</table>
+<h3>Plug-in IDs (manufacturer “Seb Audio”, code SbAu)</h3>
+<table>
+<tr><th>Plug-in</th><th>AU subtype</th><th>Plug-in</th><th>AU subtype</th></tr>
+<tr><td>PEQ</td><td>Peq1</td><td>Press</td><td>Prs1</td></tr>
+<tr><td>Ess</td><td>Ess1</td><td>Rider</td><td>Rdr1</td></tr>
+<tr><td>Calm</td><td>Clm1</td><td>Compare</td><td>Cmp1</td></tr>
+<tr><td>Bands</td><td>Bnd1</td><td>CompareSend</td><td>CmpS</td></tr>
+<tr><td>Ceiling</td><td>Cei1</td><td></td><td></td></tr>
+</table>
+<h3>Troubleshooting</h3>
+<ul>
+<li><b>Plug-ins do not appear:</b> restart the DAW; in Logic use Plug-in Manager → “Reset &amp; Rescan Selection”.</li>
+<li><b>macOS blocks the installer:</b> right-click the .pkg → Open, or System Settings → Privacy &amp; Security → “Open Anyway”.</li>
+<li><b>High CPU:</b> lower oversampling, Linear-Phase resolution (PEQ) or Quality (Calm).</li>
+</ul>
+<p>Uninstall: delete the bundles starting with “SebAudio_” from <code>/Library/Audio/Plug-Ins/Components</code> and <code>/Library/Audio/Plug-Ins/VST3</code>.</p>
+<p style="margin-top:30px;color:#5b6472">© 2026 Seb Audio · Made by Sebastian Pedalino · built with Claude by Anthropic. Speech in the Ess screenshot: LibriSpeech (CC BY 4.0). VST is a registered trademark of Steinberg Media Technologies GmbH. Audio Units and Logic Pro are trademarks of Apple Inc. All other trademarks belong to their respective owners.</p>
+</body></html>

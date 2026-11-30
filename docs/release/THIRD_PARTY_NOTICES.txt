@@ -1,0 +1,23 @@
+SEB AUDIO – THIRD-PARTY NOTICES
+
+This software uses the following third-party components:
+
+JUCE Framework 8.0.9 – (c) Raw Material Software Limited
+  Used under the GNU AGPLv3.
+
+VST3 SDK – (c) Steinberg Media Technologies GmbH
+  Used under the GNU GPLv3.
+  VST is a registered trademark of Steinberg Media Technologies GmbH.
+  Parts of the SDK are distributed under the following terms:
+    Redistribution and use in source and binary forms, with or without modification, are
+    permitted provided that the following conditions are met: redistributions of source code
+    must retain the above copyright notice, this list of conditions and the following
+    disclaimer; redistributions in binary form must reproduce the above copyright notice, this
+    list of conditions and the following disclaimer in the documentation and/or other materials
+    provided with the distribution; neither the name of Steinberg Media Technologies nor the
+    names of its contributors may be used to endorse or promote products derived from this
+    software without specific prior written permission.
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS
+    OR IMPLIED WARRANTIES ARE DISCLAIMED.
+
+AudioUnitSDK – (c) Apple Inc., Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
