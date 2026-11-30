@@ -42,6 +42,8 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
     <div><b>Compare + CompareSend</b>Reference-track comparison</div>
     <div><b>Hours</b>Project time tracking</div>
     <div><b>Fix Hum</b>Tracked 50/60 Hz hum removal (repair suite “Fix”)</div>
+    <div><b>Fix Plosive</b>Removes plosive pops (“p”, “b”) and low thumps</div>
+    <div><b>Fix Breath</b>Lowers breaths between words and phrases</div>
   </div>
 </section>
 
@@ -49,7 +51,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <ol class="toc">
   <li>Getting started (installation, common controls)</li>
   <li>PEQ – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
-  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li><li>Fix Hum – Hum removal</li>
+  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li><li>Fix Hum – Hum removal</li><li>Fix Plosive – Pop removal</li><li>Fix Breath – Breath control</li>
   <li>Factory presets</li><li>Technical data &amp; support</li>
 </ol>
 
@@ -346,6 +348,47 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 </table>
 <div class="note">Measured on speech and music with added hum 10 dB below the signal: 30–40 dB hum reduction at the default settings (median 34 dB), zero latency, about 1.5 % of one CPU core for 40 lines in stereo.</div>
 
+<!-- ================================================================== Fix Plosive -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Plosive – Pop removal</h2>
+<p class="tag">Finds plosive pops – the low thump when a “p” or “b” hits the microphone – and lowers only the low end, only for the duration of the pop. Everything else passes untouched.</p>
+<img class="shot" src="../v2/fixplosive.png">
+<h3>How it works</h3>
+<ul>
+<li>A pop is a short burst below about 80 Hz that is suddenly much louder than the low end before it and loud compared with the voice itself. Fix Plosive learns how much low end the voice has on its own (deep voices, proximity effect) and only reacts to bursts clearly above that.</li>
+<li>During a pop the band below the <b>Frequency Limit</b> is lowered; with 18 ms lookahead the reduction is in place before the pop arrives. Between pops the output is exactly the input (only delayed by the lookahead).</li>
+<li>The display scrolls the low end (amber), the voice level (grey), the low-end background (dashed) and the reduction (red, from the top); every treated pop gets a dot.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Sensitivity</td><td>How readily a burst counts as a pop. Raise it until every audible pop gets a dot; lower it if word beginnings lose body.</td></tr>
+<tr><td>Strength</td><td>How far a pop is lowered (up to 30 dB, never below the low-end background).</td></tr>
+<tr><td>Frequency Limit</td><td>Upper edge of the band that is lowered (50–500 Hz, default 200 Hz). Lower it for deep voices to keep their warmth, raise it for hard pops.</td></tr>
+<tr><td>Mode</td><td><b>Gentle</b>: 70 % of the reduction and a slower recovery – most natural. <b>Strong</b>: full reduction, faster recovery.</td></tr>
+<tr><td>Headphones</td><td>Output removed only: hear just what is taken out (should be thumps, not voice).</td></tr>
+</table>
+<div class="note">Use it before any high-pass filter or compressor. Measured on read speech with added pops: 98 % of the pops found, the pop low end lowered by 12 dB (Strong: 15 dB) in the median, the rest of the recording practically unchanged. Latency 18 ms, about 0.1 % of one CPU core.</div>
+
+<!-- ================================================================== Fix Breath -->
+<h2><span class="sig" style="background:#ffc061"></span>Fix Breath – Breath control</h2>
+<p class="tag">Finds breaths in vocals and speech and lowers them – by a fixed amount or down to a target level – while the voice, the consonants and the sibilants stay exactly as they are.</p>
+<img class="shot" src="../v2/fixbreath.png">
+<h3>How it works</h3>
+<ul>
+<li>A breath is noise without pitch (no periodicity), with little energy above 4 kHz compared with below 3 kHz (unlike an “s”), clearly quieter than the voice but above the noise floor, lasting at least about 90 ms. The voice reference and the noise floor are learned continuously.</li>
+<li>With 200 ms lookahead each breath is faded down and up again around its edges; everything else passes untouched (bit for bit, delayed by the lookahead).</li>
+<li>The display scrolls the level (amber), the voice reference (white) and the noise floor (dashed); breath-like frames are shaded blue, the reduction hangs red from the top and every breath gets a dot.</li>
+</ul>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>Mode</td><td><b>Gain</b>: every breath is lowered by <b>Breath Gain</b> (−3 to −40 dB). <b>Target</b>: breaths louder than <b>Target Level</b> are brought down to it, quiet breaths stay – usually the most natural result.</td></tr>
+<tr><td>Fade</td><td>Fade into and out of each breath (5–100 ms). Longer fades are smoother; short fades suit fast rap or voice-over.</td></tr>
+<tr><td>Sensitivity</td><td>How readily quiet pitchless noise counts as a breath. Raise it if a breath gets no dot; lower it if quiet consonants (“h”, “f”) are lowered.</td></tr>
+<tr><td>Headphones</td><td>Output removed only: hear just what is taken out.</td></tr>
+</table>
+<div class="note">Measured on read speech with breaths inserted between phrases: 42 of 42 breaths lowered to within 2 dB of the setting, voiced speech changed by 0.03 dB at most, sibilants not at all. Latency 200 ms (reported to the host), about 2 % of one CPU core.</div>
+
 <!-- ================================================================== Tech -->
 <h2>Technical data &amp; support</h2>
 <table>
@@ -365,7 +408,8 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Calm</td><td>Clm1</td><td>Compare</td><td>Cmp1</td></tr>
 <tr><td>Bands</td><td>Bnd1</td><td>CompareSend</td><td>CmpS</td></tr>
 <tr><td>Ceiling</td><td>Cei1</td><td>Hours</td><td>Hrs1</td></tr>
-<tr><td>Fix Hum</td><td>FxHm</td><td></td><td></td></tr>
+<tr><td>Fix Hum</td><td>FxHm</td><td>Fix Plosive</td><td>FxPl</td></tr>
+<tr><td>Fix Breath</td><td>FxBr</td><td></td><td></td></tr>
 </table>
 <h3>Troubleshooting</h3>
 <ul>

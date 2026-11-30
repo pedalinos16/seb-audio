@@ -3,6 +3,10 @@
 - **Fix Hum** (new, first module of the repair suite “Fix”) – removes 50 / 60 Hz mains hum and up to 40 harmonics, detects the
   mains frequency and follows its drift, zero-latency notches or linear phase, “protect music”, output-removed-only listening,
   11 presets. Measured on speech and music: 30–40 dB hum reduction at the default settings.
+- **Fix Plosive** (new) – finds plosive pops and lowers only the low end for their duration, 18 ms lookahead, gentle / strong,
+  frequency limit, output-removed-only listening, 9 presets.
+- **Fix Breath** (new) – finds breaths (pitchless, not sibilant, quieter than the voice) and lowers them by a fixed amount
+  or to a target level, with fades and 200 ms lookahead; voice and consonants untouched, 8 presets.
 
 # Seb Audio 2.0
 

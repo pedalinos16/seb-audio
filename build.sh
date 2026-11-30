@@ -39,6 +39,10 @@ echo "==> Unit tests"
 "$BUILD_DIR/Hours/hours_state_tests_artefacts/Release/hours_state_tests" || "$BUILD_DIR/Hours/hours_state_tests_artefacts/hours_state_tests"
 "$BUILD_DIR/Fix/Hum/fixhum_tests"
 "$BUILD_DIR/Fix/Hum/fixhum_state_tests_artefacts/Release/fixhum_state_tests" || "$BUILD_DIR/Fix/Hum/fixhum_state_tests_artefacts/fixhum_state_tests"
+"$BUILD_DIR/Fix/Plosive/fixplosive_tests"
+"$BUILD_DIR/Fix/Plosive/fixplosive_state_tests_artefacts/Release/fixplosive_state_tests" || "$BUILD_DIR/Fix/Plosive/fixplosive_state_tests_artefacts/fixplosive_state_tests"
+"$BUILD_DIR/Fix/Breath/fixbreath_tests"
+"$BUILD_DIR/Fix/Breath/fixbreath_state_tests_artefacts/Release/fixbreath_state_tests" || "$BUILD_DIR/Fix/Breath/fixbreath_state_tests_artefacts/fixbreath_state_tests"
 
 DEST="$HOME/Library/Audio/Plug-Ins/Components"
 mkdir -p "$DEST"
@@ -55,6 +59,8 @@ if [[ -d Rider ]]; then PLUGINS+=("SebAudio_Rider Rdr1"); fi
 if [[ -d Compare ]]; then PLUGINS+=("SebAudio_Compare Cmp1" "SebAudio_CompareSend CmpS"); fi
 if [[ -d Hours ]]; then PLUGINS+=("SebAudio_Hours Hrs1"); fi
 if [[ -d Fix/Hum ]]; then PLUGINS+=("SebAudio_FixHum FxHm"); fi
+if [[ -d Fix/Plosive ]]; then PLUGINS+=("SebAudio_FixPlosive FxPl"); fi
+if [[ -d Fix/Breath ]]; then PLUGINS+=("SebAudio_FixBreath FxBr"); fi
 
 for entry in "${PLUGINS[@]}"; do
   read -r NAME CODE <<< "$entry"

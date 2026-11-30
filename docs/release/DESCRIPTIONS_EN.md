@@ -32,3 +32,7 @@ Audio Unit and VST3 · macOS 11+ · Apple Silicon and Intel.
 _Made by Sebastian Pedalino · built with Claude by Anthropic._
 
 **Fix Hum – Hum removal.** Gets rid of mains hum and buzz without dulling the recording: it finds out whether the hum is 50 or 60 Hz, follows the slow drift of the mains frequency and places very narrow notches on the hum and up to 40 of its harmonics. Listen to only what is removed, protect notes that sit on a hum line, or switch to linear phase for mastering. Zero latency by default and almost no CPU.
+
+**Fix Plosive – Pop removal.** Takes the thump out of “p” and “b” sounds without thinning the voice: it learns how much low end the voice has on its own, catches the short low-frequency bursts that stand out against it, and lowers only the low end, only for the length of the pop – the rest passes untouched.
+
+**Fix Breath – Breath control.** Turns loud breaths down without touching the voice: it tells breaths from words by pitch, by their missing high-frequency hiss (unlike an “s”) and by their level, then fades them down by a set amount – or only the loud ones down to a target level – and back up again.

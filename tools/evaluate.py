@@ -88,7 +88,105 @@ def report_hum(rows):
     lines.append(f"- passed {sum(r['ok'] for r in rows)} / {len(rows)}")
     return "\n".join(lines), ok_all
 
-MODULES = {"hum": (eval_hum, report_hum)}
+def eval_plosive(case, cli, tmp):
+    """pops alone ride along through the identical processing; per pop: LF (< 100 Hz) residual; outside pops: level change"""
+    from scipy.signal import butter, sosfilt
+    meta = json.loads((case / "meta.json").read_text())
+    clean = sf.read(case / "clean.wav")[0]; pops = sf.read(case / "damage.wav")[0]; x = clean + pops
+    lf = butter(4, 100, "lowpass", fs=48000, output="sos")
+    rows = []
+    native = run_cli(cli, "plosive", case / "clean.wav", tmp / "native.wav", [])["event_times"]   # pops already in the recording
+    for label, args in [("default", []), ("strong", ["--mode", "strong"])]:
+        out, pout = tmp / f"{label}.wav", tmp / f"{label}_p.wav"
+        st = run_cli(cli, "plosive", case / "input.wav", out, args + ["--also", str(case / "damage.wav"), "--also-out", str(pout)])
+        y = sf.read(out, always_2d=True)[0][:, 0]; pr = sf.read(pout, always_2d=True)[0][:, 0]
+        lp_in, lp_out = sosfilt(lf, pops), sosfilt(lf, pr)
+        hits, e_in, e_out = 0, 0.0, 0.0; near = np.zeros(len(x), bool)
+        for s0, n in meta["bursts"]:
+            a, b = s0, s0 + n; ei, eo = np.sum(lp_in[a:b] ** 2), np.sum(lp_out[a:b] ** 2)
+            e_in += ei; e_out += eo; hits += eo < ei * 10 ** (-3 / 10)
+            near[max(0, a - 960):min(len(x), b + 24000)] = True
+        # outside the inserted pops and the recording's own pops (found on the clean file, listed for listening)
+        for t in native: near[max(0, int((t - 0.05) * 48000)):min(len(x), int((t + 0.6) * 48000))] = True
+        out_change = 10 * np.log10(np.sum(y[~near] ** 2) / np.sum(x[~near] ** 2))
+        rows.append(dict(case=case.name, mode=label, recall=hits / len(meta["bursts"]), n=len(meta["bursts"]), reduction=10 * np.log10(e_in / (e_out + 1e-30)),
+                         outside=out_change, events=st["events"], native=len(native), native_times=native, dur=len(x) / 48000, rtf=st["realtime_factor"], latency=st["latency"]))
+    return rows
+
+def report_plosive(rows):
+    """aggregate acceptance (P1/P2 on real speech): recall over all inserted pops >= 90 %, median pop LF reduction >= 10 dB
+    (default) and the level away from all pops nearly unchanged (< 0.25 dB on real recordings, see P2r)"""
+    lines = ["| case | mode | pops | recall (P1) | pop LF reduction (P2) | level change elsewhere (P2) | pops already in the recording | events |", "|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['case']} | {r['mode']} | {r['n']} | {100 * r['recall']:.0f} % | {r['reduction']:.1f} dB | {r['outside']:+.3f} dB | {r['native']} ({', '.join(f'{t:.2f}' for t in r['native_times'][:8])} s) | {r['events']} |")
+    ok_all = True
+    for mode in ("default", "strong"):
+        rs = [r for r in rows if r["mode"] == mode]
+        rec = sum(r["recall"] * r["n"] for r in rs) / sum(r["n"] for r in rs); red = np.median([r["reduction"] for r in rs]); out = max(abs(r["outside"]) for r in rs)
+        ok = rec >= 0.9 and red >= 10 and out < 0.25; ok_all &= ok
+        lines.append(f"\n- {mode}: recall {100 * rec:.1f} %, pop LF reduction median {red:.1f} dB (min {min(r['reduction'] for r in rs):.1f}), max level change elsewhere {out:.3f} dB {'✓' if ok else '✗'}")
+    nat = {r["case"].split("__")[0]: (r["native"], r["dur"]) for r in rows}
+    lines.append(f"- detections on the unprocessed recordings: {sum(v[0] for v in nat.values())} in {sum(v[1] for v in nat.values()):.0f} s (listen: they are low-frequency bumps of the recordings)")
+    lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
+    return "\n".join(lines), ok_all
+
+def speech_masks(x, fs=48000):
+    """per 20 ms frame: voiced (level within 25 dB of the loudest frames, autocorrelation peak at 2-12.5 ms > 0.5) and
+    sibilant (unvoiced, energy above 4 kHz exceeds the energy below 3 kHz)"""
+    n = 960; vm = np.zeros(len(x), bool); sm = np.zeros(len(x), bool)
+    frames = [x[i:i + n] for i in range(0, len(x) - n, n)]
+    lv = np.array([10 * np.log10(np.mean(f ** 2) + 1e-14) for f in frames]); top = np.percentile(lv, 95)
+    for k, f in enumerate(frames):
+        if lv[k] < top - 25: continue
+        sp = np.abs(np.fft.rfft(f * np.hanning(n), 2 * n)) ** 2; ac = np.fft.irfft(sp)[:n]
+        per = ac[96:600].max() / (ac[0] + 1e-30)
+        fr = np.fft.rfftfreq(2 * n, 1 / fs); hf = sp[fr > 4000].sum(); lf = sp[fr < 3000].sum()
+        if per > 0.5: vm[k * n:(k + 1) * n] = True
+        elif hf > lf: sm[k * n:(k + 1) * n] = True
+    return vm, sm
+
+def eval_breath(case, cli, tmp):
+    """breaths alone ride along; per breath: applied gain in its core; speech elsewhere: level change"""
+    meta = json.loads((case / "meta.json").read_text())
+    clean = sf.read(case / "clean.wav")[0]; br = sf.read(case / "damage.wav")[0]; x = clean + br
+    native = run_cli(cli, "breath", case / "clean.wav", tmp / "native.wav", [])["event_times"]   # breaths already in the recording
+    rows = []
+    for label, args, want in [("gain -15 dB", ["--gain", "-15"], -15.0), ("target -50 dBFS", ["--mode", "target", "--target", "-50"], None)]:
+        out, bout = tmp / "o.wav", tmp / "b.wav"
+        st = run_cli(cli, "breath", case / "input.wav", out, args + ["--also", str(case / "damage.wav"), "--also-out", str(bout)])
+        y = sf.read(out, always_2d=True)[0][:, 0]; bo = sf.read(bout, always_2d=True)[0][:, 0]
+        ok = 0; devs = []
+        for s0, n, lvl in meta["breaths"]:
+            a, b = s0 + int(0.2 * n), s0 + int(0.8 * n)
+            g = 10 * np.log10(np.sum(bo[a:b] ** 2) / np.sum(br[a:b] ** 2))
+            core = 10 * np.log10(np.mean(br[a:b] ** 2))
+            target = want if want is not None else min(0.0, -50 - 10 * np.log10(np.mean(br[s0:s0 + n] ** 2) * 1.0))
+            dev = g - target; devs.append(dev); ok += abs(dev) <= 2
+        near = np.zeros(len(x), bool)
+        for s0, n, _ in meta["breaths"]: near[max(0, s0 - 4800):s0 + n + 4800] = True
+        for t in native: near[max(0, int((t - 0.1) * 48000)):int((t + 0.8) * 48000)] = True
+        sc = (y - bo)   # speech path: output minus the processed breaths = processed clean
+        change = 10 * np.log10(np.sum(sc[~near] ** 2) / np.sum(clean[~near] ** 2))
+        # B2 on the whole file, no exclusions: voiced frames and sibilant frames of the clean speech
+        vmask, smask = speech_masks(clean)
+        vchange = 10 * np.log10(np.sum(sc[vmask] ** 2) / np.sum(clean[vmask] ** 2))
+        schange = 10 * np.log10(np.sum(sc[smask] ** 2) / np.sum(clean[smask] ** 2)) if smask.any() else 0.0
+        rows.append(dict(case=case.name, mode=label, n=len(meta["breaths"]), within=ok, worst=max(abs(d) for d in devs), change=change, vchange=vchange, schange=schange,
+                         native=len(native), native_times=native, events=st["events"], latency=st["latency"]))
+    return rows
+
+def report_breath(rows):
+    lines = ["| case | mode | breaths | within ±2 dB (B1) | worst deviation | voiced speech change (B2) | sibilants change (B2) | other detections (recording's own breaths …) | events |", "|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        lines.append(f"| {r['case']} | {r['mode']} | {r['n']} | {r['within']} | {r['worst']:.1f} dB | {r['vchange']:+.3f} dB | {r['schange']:+.3f} dB | {r['native']} | {r['events']} |")
+    tot = sum(r["n"] for r in rows); win = sum(r["within"] for r in rows)
+    vc = max(abs(r["vchange"]) for r in rows); sc = max(abs(r["schange"]) for r in rows)
+    ok = win >= 0.9 * tot and vc < 0.5 and sc < 0.5
+    lines.append(f"\n- {win} / {tot} breaths within ±2 dB ({100 * win / tot:.0f} %); voiced speech max change {vc:.3f} dB, sibilants {sc:.3f} dB (whole files) {'✓' if ok else '✗'}")
+    lines.append(f"- latency {rows[0]['latency']} samples at 48 kHz")
+    return "\n".join(lines), ok
+
+MODULES = {"hum": (eval_hum, report_hum), "plosive": (eval_plosive, report_plosive), "breath": (eval_breath, report_breath)}
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("module", nargs="?", default="hum")

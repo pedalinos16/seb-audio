@@ -32,3 +32,7 @@ Audio Unit und VST3 · macOS 11+ · Apple Silicon und Intel.
 _Made by Sebastian Pedalino · built with Claude by Anthropic._
 
 **Fix Hum – Brummentfernung.** Entfernt Netzbrummen und Brummen-Obertöne, ohne die Aufnahme dumpf zu machen: erkennt, ob das Brummen 50 oder 60 Hz hat, folgt der langsamen Drift der Netzfrequenz und setzt sehr schmale Kerbfilter auf das Brummen und bis zu 40 Obertöne. Hör dir nur das Entfernte an, schütze Töne, die auf einer Brummlinie liegen, oder schalte für das Mastering auf lineare Phase. Standardmäßig ohne Latenz und mit kaum CPU-Last.
+
+**Fix Plosive – Popp-Entfernung.** Nimmt den Wumms aus „P“ und „B“, ohne die Stimme dünn zu machen: lernt, wie viel Bass die Stimme von sich aus hat, erkennt die kurzen Bass-Stöße, die darüber hinausragen, und senkt nur den Bass und nur für die Dauer des Popps – alles andere bleibt unberührt.
+
+**Fix Breath – Atem-Kontrolle.** Macht laute Atmer leiser, ohne die Stimme anzufassen: unterscheidet Atmer von Worten an Tonhöhe, fehlendem Zischen (anders als ein „S“) und Pegel und blendet sie um einen festen Betrag – oder nur die lauten auf einen Zielpegel – ab und wieder auf.

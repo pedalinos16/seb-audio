@@ -3,20 +3,8 @@
 #include "gui/HumDisplay.h"
 #include "gui/PeqLookAndFeel.h"
 
-namespace fixhum::ui {
-inline const juce::Colour kSignature { 0xffffc061 };   // Fix suite: warm amber
-class Knob : public juce::Slider {
-public:
-    explicit Knob(bool hero = false) : juce::Slider(juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow) {
-        setTextBoxStyle(juce::Slider::TextBoxBelow, false, 86, hero ? 18 : 15);
-        setColour(juce::Slider::textBoxTextColourId, peq::ui::colours::curve);
-        setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-        setColour(juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
-        getProperties().set("hero", hero);
-    }
-    void mouseDoubleClick(const juce::MouseEvent&) override { showTextBox(); }
-};
-} // namespace fixhum::ui
+#include "FixUi.h"
+namespace fixhum::ui { using fix::ui::Knob; using fix::ui::kSignature; }
 
 class HumEditor : public juce::AudioProcessorEditor, private juce::Timer {
 public:

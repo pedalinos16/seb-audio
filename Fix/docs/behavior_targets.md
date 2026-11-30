@@ -26,11 +26,14 @@ one documented tuning header per module, stability with silence / DC / full-scal
 | P1 | detects synthetic LF bursts (10–80 ms, below ~200 Hz, ≥ 10 dB above the LF background) with recall ≥ 90 %, false positives ≤ 1 per minute of speech | [S] [A] |
 | P2 | LF energy inside bursts reduced by ≥ 10 dB at default strength; outside bursts < 0.1 dB change | [S] [A] |
 | P3 | controls: sensitivity, frequency limit (50–500 Hz), strength, mode gentle / strong; lookahead ≤ 20 ms reported | [S] [R] |
+| P1r | real speech (LibriSpeech, pops inserted 10–25 dB above the recording's own 20–80 Hz level, `tools/evaluate.py plosive`): recall over all pops ≥ 90 % | [A], set after measurement |
+| P2r | real speech: median pop LF (< 100 Hz) reduction ≥ 10 dB at the default settings; level away from all pops (inserted and the recordings' own) changes < 0.25 dB — on a voice with strong low end of its own the detector occasionally also fires on syllable onsets (0.1 dB on 0.1 is not reachable there) | [A], set after measurement |
 
 ## Fix Breath
 | B1 | breaths (labelled by energy / spectral flatness / voicing heuristic) attenuated to within ±2 dB of the gain or target setting | [S] [A] |
 | B2 | voiced segments and sibilants change < 0.5 dB | [S] |
 | B3 | gain mode (−3 … −40 dB) and target mode (dBFS), fades 5–100 ms, sensitivity; lookahead reported | [S] [R] |
+| B1r / B2r | real speech (LibriSpeech phrases with breaths 12–25 dB below the active speech level inserted between them): ≥ 90 % of breaths within ±2 dB of the setting (gain −15 dB and target −50 dBFS); voiced frames and sibilant frames of the whole files change < 0.5 dB | [A], set after measurement |
 
 ## Fix Click
 | C1 | clicks 1–40 samples, −20…−3 dBFS in music: recall ≥ 95 %, ≥ 20 dB error reduction in the click regions | [S] [A] |

@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo installer -pkg dist/*.pkg -target /
           killall -9 AudioComponentRegistrar 2>/dev/null || true
-          for c in Peq1 Ess1 Clm1 Bnd1 Cei1 Prs1 Rdr1 Cmp1 CmpS Hrs1 FxHm; do auval -v aufx $c SbAu > auval_$c.txt || { tail -40 auval_$c.txt; exit 1; }; done
+          for c in Peq1 Ess1 Clm1 Bnd1 Cei1 Prs1 Rdr1 Cmp1 CmpS Hrs1 FxHm FxPl FxBr; do auval -v aufx $c SbAu > auval_$c.txt || { tail -40 auval_$c.txt; exit 1; }; done
       - name: pluginval (stability / parameter fuzzing, AU + VST3)
         continue-on-error: true
         run: |
@@ -60,7 +60,7 @@ jobs:
           unzip -q pluginval.zip
           PV=pluginval.app/Contents/MacOS/pluginval
           mkdir -p pluginval-logs; fail=0
-          for p in PEQ Ess Calm Bands Ceiling Press Rider Compare CompareSend Hours FixHum; do
+          for p in PEQ Ess Calm Bands Ceiling Press Rider Compare CompareSend Hours FixHum FixPlosive FixBreath; do
             for f in "/Library/Audio/Plug-Ins/Components/SebAudio_$p.component" "/Library/Audio/Plug-Ins/VST3/SebAudio_$p.vst3"; do
               n=$(basename "$f")
               if "$PV" --strictness-level 5 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate "$f" > "pluginval-logs/$n.txt" 2>&1; then

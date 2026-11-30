@@ -2,6 +2,9 @@
 //   fix-cli hum <in.wav> <out.wav> [--base auto|50|60|<Hz>] [--harmonics N] [--fundamental dB] [--harmonics-db dB]
 //                                  [--slope dB/oct] [--q Q] [--protect] [--linear] [--delta]
 //                                  [--also truth.wav --also-out truth_out.wav]   (evaluation: filter a ground truth alike, mono)
+//   fix-cli plosive <in.wav> <out.wav> [--sensitivity %] [--strength %] [--limit Hz] [--mode gentle|strong] [--delta]
+//                                  [--also truth.wav --also-out truth_out.wav]
+//   fix-cli breath <in.wav> <out.wav> [--mode gain|target] [--gain dB] [--target dBFS] [--fade ms] [--sensitivity %] [--delta]
 // The output is latency-compensated (same length and alignment as the input). A JSON status line goes to stdout.
 #include <chrono>
 #include <cstdlib>
@@ -9,13 +12,18 @@
 #include <map>
 #include <thread>
 #include "HumEngine.h"
+#include "PlosiveEngine.h"
+#include "BreathEngine.h"
 #include "Wav.h"
 
 using namespace fixcli;
 
 static int usage() {
     std::cerr << "usage: fix-cli hum <in.wav> <out.wav> [--base auto|50|60|<Hz>] [--harmonics N] [--fundamental dB]\n"
-                 "                    [--harmonics-db dB] [--slope dB/oct] [--q Q] [--protect] [--linear] [--delta]\n";
+                 "                    [--harmonics-db dB] [--slope dB/oct] [--q Q] [--protect] [--linear] [--delta]\n"
+                 "       fix-cli plosive <in.wav> <out.wav> [--sensitivity %] [--strength %] [--limit Hz] [--mode gentle|strong] [--delta]\n"
+                 "       fix-cli breath <in.wav> <out.wav> [--mode gain|target] [--gain dB] [--target dBFS] [--fade ms] [--sensitivity %] [--delta]\n"
+                 "       (all modules: --also truth.wav --also-out truth_out.wav)\n";
     return 2;
 }
 
@@ -73,6 +81,68 @@ static int runHum(const Audio& in, Audio& out, const std::map<std::string, std::
     return 0;
 }
 
+// mono mix of the input plus an optional ground truth riding along (analysis on channel 0 only)
+static Audio withTruth(const Audio& in, const std::map<std::string, std::string>& opt, bool& also) {
+    also = opt.count("also") > 0; if (!also) return in;
+    auto mono = [](const Audio& a) { std::vector<double> m(a.frames(), 0.0); for (auto& c : a.ch) for (size_t i = 0; i < m.size(); ++i) m[i] += c[i] / double(a.ch.size()); return m; };
+    Audio w; w.rate = in.rate; w.ch = { mono(in), mono(readWav(opt.at("also"))) }; w.ch[1].resize(w.ch[0].size(), 0.0); return w;
+}
+// runs any engine with prepare / process / latencySamples, latency-compensated
+template <typename Engine>
+static void render(Engine& e, const Audio& src, Audio& out, int nch, int L) {
+    const int block = 512; const size_t n = src.frames(), total = n + size_t(L);
+    out.rate = src.rate; out.ch.assign(size_t(nch), std::vector<double>(n));
+    std::vector<std::vector<double>> buf(static_cast<size_t>(nch), std::vector<double>(static_cast<size_t>(block)));
+    for (size_t s = 0; s < total; s += size_t(block)) {
+        const int m = int(std::min<size_t>(size_t(block), total - s)); double* ptr[2] {};
+        for (int c = 0; c < nch; ++c) { for (int i = 0; i < m; ++i) buf[size_t(c)][size_t(i)] = s + size_t(i) < n ? src.ch[size_t(c)][s + size_t(i)] : 0.0; ptr[c] = buf[size_t(c)].data(); }
+        e.process(ptr, nch, m);
+        for (int c = 0; c < nch; ++c) for (int i = 0; i < m; ++i) { const long o = long(s) + i - L; if (o >= 0 && size_t(o) < n) out.ch[size_t(c)][size_t(o)] = buf[size_t(c)][size_t(i)]; }
+    }
+}
+
+static int runPlosive(const Audio& in, Audio& out, const std::map<std::string, std::string>& opt) {
+    fixplosive::Params p;
+    auto num = [&](const char* k, double def) { auto it = opt.find(k); return it == opt.end() ? def : std::atof(it->second.c_str()); };
+    p.sensitivity = num("sensitivity", p.sensitivity); p.strength = num("strength", p.strength); p.freqLimitHz = num("limit", p.freqLimitHz);
+    if (auto it = opt.find("mode"); it != opt.end() && it->second == "strong") p.mode = fixplosive::Mode::Strong;
+    p.deltaOnly = opt.count("delta") > 0;
+    bool also = false; const Audio src = withTruth(in, opt, also);
+    const int nch = int(std::min<size_t>(2, src.ch.size()));
+    fixplosive::PlosiveEngine e; e.setParams(p); e.prepare(in.rate, 512, nch); e.setParams(p); e.reset();
+    if (also) e.setAnalysisChannels(1);
+    std::vector<long> ev; ev.reserve(100000); e.eventLog = &ev;
+    const auto t0 = std::chrono::steady_clock::now();
+    render(e, src, out, nch, e.latencySamples());
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (also) { Audio t; t.rate = in.rate; t.ch = { out.ch[1] }; writeWav(opt.at("also-out"), t); out.ch.resize(1); }
+    std::printf("{\"module\":\"plosive\",\"events\":%d,\"latency\":%d,\"realtime_factor\":%.1f,\"event_times\":[", e.eventCount.load(), e.latencySamples(), (double(in.frames()) / in.rate) / std::max(1e-9, sec));
+    for (size_t i = 0; i < ev.size(); ++i) std::printf("%s%.3f", i ? "," : "", double(std::max(0L, ev[i])) / in.rate);
+    std::printf("]}\n");
+    return 0;
+}
+
+static int runBreath(const Audio& in, Audio& out, const std::map<std::string, std::string>& opt) {
+    fixbreath::Params p;
+    auto num = [&](const char* k, double def) { auto it = opt.find(k); return it == opt.end() ? def : std::atof(it->second.c_str()); };
+    if (auto it = opt.find("mode"); it != opt.end() && it->second == "target") p.mode = fixbreath::Mode::Target;
+    p.gainDb = num("gain", p.gainDb); p.targetDb = num("target", p.targetDb); p.fadeMs = num("fade", p.fadeMs); p.sensitivity = num("sensitivity", p.sensitivity);
+    p.deltaOnly = opt.count("delta") > 0;
+    bool also = false; const Audio src = withTruth(in, opt, also);
+    const int nch = int(std::min<size_t>(2, src.ch.size()));
+    fixbreath::BreathEngine e; e.setParams(p); e.prepare(in.rate, 512, nch); e.setParams(p); e.reset();
+    if (also) e.setAnalysisChannels(1);
+    std::vector<long> ev; ev.reserve(100000); e.eventLog = &ev;
+    const auto t0 = std::chrono::steady_clock::now();
+    render(e, src, out, nch, e.latencySamples());
+    const double sec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    if (also) { Audio t; t.rate = in.rate; t.ch = { out.ch[1] }; writeWav(opt.at("also-out"), t); out.ch.resize(1); }
+    std::printf("{\"module\":\"breath\",\"events\":%d,\"latency\":%d,\"realtime_factor\":%.1f,\"event_times\":[", e.breathCount.load(), e.latencySamples(), (double(in.frames()) / in.rate) / std::max(1e-9, sec));
+    for (size_t i = 0; i < ev.size(); ++i) std::printf("%s%.3f", i ? "," : "", double(std::max(0L, ev[i])) / in.rate);
+    std::printf("]}\n");
+    return 0;
+}
+
 int main(int argc, char** argv) {
     if (argc < 4) return usage();
     const std::string mod = argv[1];
@@ -85,6 +155,8 @@ int main(int argc, char** argv) {
         const Audio in = readWav(argv[2]); Audio out;
         int rc = 0;
         if (mod == "hum") rc = runHum(in, out, opt);
+        else if (mod == "plosive") rc = runPlosive(in, out, opt);
+        else if (mod == "breath") rc = runBreath(in, out, opt);
         else return usage();
         if (rc == 0) writeWav(argv[3], out);
         return rc;
