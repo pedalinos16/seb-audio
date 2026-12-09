@@ -9,6 +9,7 @@ if(PEQ_BUILD_TESTS)
   add_executable(fixclip_tests tests/ClipTests.cpp)
   target_link_libraries(fixclip_tests PRIVATE fixclip_dsp Catch2::Catch2WithMain)
   add_test(NAME fixclip_dsp COMMAND fixclip_tests)
+  set_tests_properties(fixclip_dsp PROPERTIES RUN_SERIAL TRUE)   # measures CPU time: not next to other tests
 endif()
 if(PEQ_BUILD_PLUGIN)
   set(FIXCLIP_GUI_SOURCES Source/ClipProcessor.cpp Source/ClipEditor.cpp Source/ClipParameters.cpp Source/gui/ClipDisplay.cpp ${CMAKE_SOURCE_DIR}/Source/gui/PeqLookAndFeel.cpp)
@@ -20,7 +21,7 @@ if(PEQ_BUILD_PLUGIN)
     PRODUCT_NAME "SebAudio_FixClip"
     PLUGIN_NAME "Fix Clip"
     DESCRIPTION "Declipping"
-    VERSION 2.1.0
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.fixclip"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE COPY_PLUGIN_AFTER_BUILD FALSE

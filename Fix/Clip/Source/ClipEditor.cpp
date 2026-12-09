@@ -16,7 +16,7 @@ ClipEditor::ClipEditor(ClipProcessor& p)
              K { &threshold, &thresholdL, "THRESHOLD", lp::kThreshold, 0xffffc061, "Manual clip level: every sample at or above it is restored (also soft clipping). Drag the line in the histogram, or switch AUTO on." },
              K { &quality, &qualityL, "QUALITY", lp::kQuality, 0xff8fb8ff, "Iterations of model and restoration (more: better on most material, more CPU)" },
              K { &gain, &gainL, "OUTPUT GAIN", lp::kGain, 0xffff7a8a, "Level after restoration - restored peaks rise above the old clip level" } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k)); k->setTooltip(tip);
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k)); k->setTooltip(tip);
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);

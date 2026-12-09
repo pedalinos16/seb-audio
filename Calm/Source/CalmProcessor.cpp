@@ -44,6 +44,9 @@ void CalmProcessor::processT(juce::AudioBuffer<T>& buffer) {
         scCh = juce::jmin(2, scBuf.getNumChannels());
         if (scCh > 0) sc = scBuf.getArrayOfReadPointers();
     }
+    if constexpr (std::is_same_v<T, float>)
+        if (assistActive.load(std::memory_order_relaxed))
+            peq::assist::pushInterleaved(assistFifo, main.getArrayOfReadPointers(), nch, n, assistScratch.getWritePointer(0), assistScratch.getNumSamples());
     engine.process(main.getArrayOfWritePointers(), nch, n, sc, scCh);
 }
 

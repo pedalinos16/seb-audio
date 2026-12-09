@@ -3,7 +3,7 @@
 #include <cstdint>
 
 namespace compare {
-// Cross-plugin (and cross-process) audio hand-over for the send companion: a named POSIX shared-memory ring indexed by the
+// Cross-plugin (and cross-process) audio hand-over for the send companion: a named shared-memory ring (POSIX shm; on Windows a named file mapping) indexed by the
 // host timeline position. The send plugin writes the audio at its position; Compare (later in the chain, same render
 // cycle) reads the same positions. Stale (no write for 500 ms) = not connected. One send at a time.
 class SendRing {

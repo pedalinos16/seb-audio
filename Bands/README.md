@@ -27,8 +27,9 @@ Drag a band sideways = move, drag its edges = resize (snaps to neighbouring edge
 threshold, Shift: fine). Wheel = range, Cmd/Ctrl+wheel = ratio. Double-click empty space = new band, double-click a band =
 bypass, right-click = menu, Delete/Backspace = remove the selected band. Coloured fills show the **live** gain change of
 each band (the real response of the active mode), the white line the total; the short bar is the band's detection level
-against its threshold. Analyzer pre (filled) / post (line) / off, Freeze. Double-click any knob to type a value,
-Alt-click resets. Undo/redo (Cmd-Z / Shift-Cmd-Z), A/B.
+against its threshold. Hovering a band shows a floating card next to its threshold handle (band, mode, range, threshold,
+ratio, range, live gain change; S / M / BYP buttons). Analyzer pre (filled) / post (line) / off, Freeze. Double-click any knob to type a value,
+Alt-click resets, Shift+drag = fine; rest the mouse on a control for its help text. Undo/redo (Cmd-Z / Shift-Cmd-Z), A/B.
 
 ## Verified (bands_tests, bands_state_tests)
 - Dynamic Phase null without gain change: −290 dB (44.1/48/96 kHz); Linear Phase null −317 dB with exact latency.

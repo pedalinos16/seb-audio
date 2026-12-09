@@ -6,8 +6,72 @@ namespace bands::ui {
 using namespace peq::ui;
 namespace bp = bands::params;
 
+// ---------------------------------------------------------------- band card
+BandCard::BandCard() {
+    const std::pair<juce::TextButton*, const char*> tips[] = {
+        { &soloB, "Solo: hear only this band" }, { &muteB, "Mute: silence this band's range" },
+        { &bypB, "Bypass: the band stops processing (its range passes unchanged)" } };
+    for (auto [b, t] : tips) { b->setClickingTogglesState(true); b->setTooltip(t); addAndMakeVisible(b); }
+    soloB.onClick = [this] { if (onToggle && info.band >= 0) onToggle(info.band, "solo", soloB.getToggleState()); };
+    muteB.onClick = [this] { if (onToggle && info.band >= 0) onToggle(info.band, "mute", muteB.getToggleState()); };
+    bypB.onClick = [this] { if (onToggle && info.band >= 0) onToggle(info.band, "bypass", bypB.getToggleState()); };
+    setSize(kW, kH); setVisible(false);
+}
+
+void BandCard::show(const Info& in) {
+    const bool changed = in.band != info.band || in.values != info.values || in.range != info.range || in.mode != info.mode
+        || std::abs(in.liveGain - info.liveGain) > 0.05f || in.bypass != info.bypass;
+    info = in;
+    const auto c = colours::band(in.band);
+    for (auto* b : { &soloB, &muteB, &bypB }) b->setColour(juce::TextButton::buttonOnColourId, c.withAlpha(0.55f));
+    soloB.setToggleState(in.solo, juce::dontSendNotification); muteB.setToggleState(in.mute, juce::dontSendNotification);
+    bypB.setToggleState(in.bypass, juce::dontSendNotification);
+    if (!isVisible()) setVisible(true);
+    if (changed) repaint();
+}
+
+void BandCard::resized() {
+    auto r = getLocalBounds().reduced(8, 6).removeFromTop(20);
+    bypB.setBounds(r.removeFromRight(38)); r.removeFromRight(3); muteB.setBounds(r.removeFromRight(24)); r.removeFromRight(3); soloB.setBounds(r.removeFromRight(24));
+}
+
+void BandCard::paint(juce::Graphics& g) {
+    const auto r = getLocalBounds().toFloat().reduced(0.5f);
+    const auto c = info.band >= 0 ? colours::band(info.band) : colours::grid;
+    g.setColour(juce::Colours::black.withAlpha(0.35f)); g.fillRoundedRectangle(r.translated(0, 2), 8.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xf5262a33), 0, 0, juce::Colour(0xf5181b21), 0, r.getBottom(), false));
+    g.fillRoundedRectangle(r, 8.0f);
+    g.setGradientFill(juce::ColourGradient(c.withAlpha(0.18f), 0, 0, c.withAlpha(0.0f), 0, 26, false));
+    g.fillRoundedRectangle(r.withHeight(26), 8.0f);
+    g.setColour(c.withAlpha(0.7f)); g.drawRoundedRectangle(r, 8.0f, 1.0f);
+    auto a = getLocalBounds().reduced(10, 6);
+    auto top = a.removeFromTop(20).withTrimmedRight(98);
+    g.setColour(info.bypass ? c.withSaturation(0.15f) : c); g.fillEllipse(top.removeFromLeft(10).withSizeKeepingCentre(9, 9).toFloat());
+    top.removeFromLeft(6);
+    const juce::String bandText = "BAND " + juce::String(info.band + 1);
+    const auto bf = juce::FontOptions(12.0f, juce::Font::bold).withKerningFactor(0.06f);
+    g.setFont(bf); g.drawText(bandText, top, juce::Justification::centredLeft);
+    top.removeFromLeft(juce::GlyphArrangement::getStringWidthInt(bf, bandText) + 8);
+    g.setColour(colours::gridText.brighter(0.3f)); g.setFont(juce::FontOptions(11.0f));
+    g.drawText(info.mode, top, juce::Justification::centredLeft, true);
+    a.removeFromTop(3);
+    // line 2: range | threshold, ratio, range | live gain change (red when it cuts)
+    auto line = a.removeFromTop(16);
+    const juce::String gr = (info.liveGain > 0.05f ? "+" : "") + juce::String(std::abs(info.liveGain) < 0.05f ? 0.0f : info.liveGain, 1) + " dB";
+    const auto grW = juce::GlyphArrangement::getStringWidthInt(juce::FontOptions(12.0f, juce::Font::bold), gr) + 4;
+    g.setColour(info.liveGain < -0.05f ? colours::reduction : colours::curve); g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    g.drawText(gr, line.removeFromRight(grW), juce::Justification::centredRight);
+    g.setColour(colours::curve); g.setFont(juce::FontOptions(11.5f));
+    g.drawText(info.range, line, juce::Justification::centredLeft, true);
+    g.setColour(colours::gridText.brighter(0.35f)); g.setFont(juce::FontOptions(11.0f));
+    g.drawText(info.values, a, juce::Justification::centredLeft, true);
+}
+
+// ---------------------------------------------------------------- graph
 BandsGraph::BandsGraph(BandsProcessor& p) : proc(p), drain(size_t(peq::AnalyzerFifo::kSize)) {
     refs.bind(p.apvts);
+    addChildComponent(card);
+    card.onToggle = [this](int b, const char* id, bool on) { proc.undo.beginNewTransaction(); setParam(b, id, on ? 1.0f : 0.0f); repaint(); };
     setWantsKeyboardFocus(false);
     startTimerHz(30);
 }
@@ -179,7 +243,49 @@ void BandsGraph::timerCallback() {
         liveGain[size_t(b)] = proc.engine.bandGainDb[size_t(b)].load(std::memory_order_relaxed);
         liveLevel[size_t(b)] = proc.engine.bandLevelDb[size_t(b)].load(std::memory_order_relaxed);
     }
+    updateCard();
     repaint();
+}
+
+void BandsGraph::updateCard() {
+    // the band under the mouse or being dragged; kept briefly so the mouse can reach the card's buttons
+    const auto cur = refs.read();
+    int b = dragBand >= 0 ? dragBand : hovered;
+    auto alive = [&](int k) { return k >= 0 && k < kMaxBands && cur.bands[size_t(k)].enabled; };
+    if (!alive(b)) b = -1;
+    if (b < 0 && card.isVisible()) {
+        if (card.isMouseOverOrDragging(true) && alive(card.getBand())) { b = card.getBand(); cardGrace = 30; }
+        else if (cardGrace > 0) { --cardGrace; b = alive(card.getBand()) ? card.getBand() : -1; }
+    } else if (b >= 0) cardGrace = 30;
+    if (b < 0) { if (card.isVisible()) card.setVisible(false); return; }
+    const auto& s = cur.bands[size_t(b)];
+    auto hz = [](double f) { return f >= 1000 ? juce::String(f / 1000, 2) + " kHz" : juce::String(int(f)) + " Hz"; };
+    BandCard::Info in;
+    in.band = b; in.mode = bp::kModes[int(s.mode)] + (s.stereo != StereoMode::Stereo ? "  " + bp::kStereo[int(s.stereo)] : juce::String());
+    in.range = (s.loHz <= 20 ? juce::String("open") : hz(s.loHz)) + " - " + (s.hiHz >= 20000 ? juce::String("open") : hz(s.hiHz));
+    in.values = "thr " + juce::String(s.thresholdDb, 1) + " dB   " + (s.mode == DynMode::Limit ? juce::String("inf") : juce::String(s.ratio, 1)) + ":1   range "
+              + juce::String(s.rangeDb, 1) + " dB";
+    in.liveGain = s.bypass ? 0.0f : liveGain[size_t(b)];
+    in.solo = s.solo; in.mute = s.mute; in.bypass = s.bypass;
+    card.show(in);
+    // next to the threshold handle (never on it), flipped at the edges
+    const float x0 = s.loHz <= 20 ? plot.getX() : xForFreq(float(s.loHz)), x1 = s.hiHz >= 20000 ? plot.getRight() : xForFreq(float(s.hiHz));
+    const juce::Point<float> h { 0.5f * (x0 + x1), yForLevel(float(s.thresholdDb)) };
+    juce::Rectangle<int> box(int(h.x) + 14, int(h.y) - BandCard::kH - 10, BandCard::kW, BandCard::kH);
+    if (box.getRight() > int(plot.getRight())) box.setX(int(h.x) - 14 - BandCard::kW);
+    if (box.getY() < int(plot.getY())) box.setY(int(h.y) + 12);
+    box = box.constrainedWithin(getLocalBounds().reduced(2));
+    if (card.getBounds() != box) card.setBounds(box);
+}
+
+juce::String BandsGraph::getTooltip() {
+    int b; const auto h = hitTest(getMouseXYRelative().toFloat(), b);
+    if (h == Hit::Lo || h == Hit::Hi) return "Drag to move this band edge (it snaps to neighbouring bands; Shift: fine)";
+    if (h == Hit::Body)
+        return "Drag left/right: move the band  -  up/down: threshold (Alt: threshold only, Shift: fine)\n"
+               "Mouse wheel: range (Cmd/Ctrl: ratio)\nDouble-click: bypass  -  Right-click: mode, stereo, solo, mute, delete";
+    if (plot.contains(getMouseXYRelative().toFloat())) return "Double-click: create a band here (the height sets its threshold)";
+    return {};
 }
 
 void BandsGraph::paint(juce::Graphics& g) {
@@ -272,15 +378,6 @@ void BandsGraph::paint(juce::Graphics& g) {
         int i = 0; total.startNewSubPath(plot.getX(), yForGain(sum[0]));
         for (float x = plot.getX(); x <= plot.getRight(); x += 2.0f, ++i) total.lineTo(x, yForGain(sum[size_t(std::min<size_t>(size_t(i), sum.size() - 1))]));
         strokeGlow(g, total, colours::curve.withAlpha(0.8f), 1.6f);
-    }
-    // hover readout
-    if (hovered >= 0 && dragBand < 0) {
-        const auto& s = cur.bands[size_t(hovered)];
-        auto hz = [](double f) { return f >= 1000 ? juce::String(f / 1000, 2) + " kHz" : juce::String(int(f)) + " Hz"; };
-        const juce::String t = (s.loHz <= 20 ? juce::String("open") : hz(s.loHz)) + " - " + (s.hiHz >= 20000 ? juce::String("open") : hz(s.hiHz))
-            + "   thr " + juce::String(s.thresholdDb, 1) + " dB   " + (s.mode == DynMode::Limit ? juce::String("inf") : juce::String(s.ratio, 1)) + ":1   range " + juce::String(s.rangeDb, 1) + " dB";
-        const auto r = juce::Rectangle<float>(plot.getX() + 6, plot.getBottom() - 24, 430, 20);
-        g.setColour(juce::Colours::black.withAlpha(0.5f)); g.fillRoundedRectangle(r, 5); g.setColour(juce::Colours::white.withAlpha(0.07f)); g.drawRoundedRectangle(r, 5, 1.0f); g.setColour(colours::curve); g.setFont(juce::FontOptions(11.0f)); g.drawText(t, r.reduced(6, 0), juce::Justification::centredLeft);
     }
     if (cur.bands[0].enabled + cur.bands[1].enabled + cur.bands[2].enabled + cur.bands[3].enabled + cur.bands[4].enabled + cur.bands[5].enabled == 0) {
         g.setColour(colours::gridText); g.setFont(juce::FontOptions(14.0f));

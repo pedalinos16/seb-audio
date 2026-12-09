@@ -38,7 +38,7 @@ int designShelf(bool low, double w0, double gainDb, double q, int M, AnalogSecti
     };
     for (int k = 1; k <= M / 2; ++k) {
         double qp = bwQ(k, M);
-        if (M == 2) qp = std::clamp(q, 0.025, kMaxShelfQ);
+        if (M == 2) qp = std::clamp(kShelfQScale * std::pow(q, kShelfQExp), 0.025, kMaxShelfQ);
         addPair(qp);
     }
     if (M % 2) {
@@ -67,10 +67,11 @@ int designAnalog(const BandParams& p, AnalogSection* out) {
     AnalogSection s;
     switch (p.type) {
     case BandType::Bell: {
-        double qn = q / A, qd = q * A; // proportional (RBJ)
+        const double qb = q * kBellQScale;
+        double qn = qb / A, qd = qb * A; // proportional (RBJ)
         if constexpr (kQMode == QMode::Constant) {
             const double gl = A * A;
-            if (gl >= 1.0) { qn = q / gl; qd = q; } else { qn = q; qd = q * gl; }
+            if (gl >= 1.0) { qn = qb / gl; qd = qb; } else { qn = qb; qd = qb * gl; }
         }
         s.wp = w0; s.qp = qd; s.n2 = 1; s.n1 = w0 / qn; s.n0 = w0 * w0;
         out[0] = s; return 1;
@@ -82,7 +83,7 @@ int designAnalog(const BandParams& p, AnalogSection* out) {
     }
     case BandType::TiltShelf: {
         const int M = std::clamp(p.slopeDbPerOct / 6, 1, 8);
-        return designShelf(false, w0, G, q, M, out, std::pow(10.0, -G / 40.0));
+        return designShelf(false, w0, 2.0 * G, q, M, out, std::pow(10.0, -G / 20.0));
     }
     case BandType::LowCut:
     case BandType::HighCut: {
@@ -91,7 +92,7 @@ int designAnalog(const BandParams& p, AnalogSection* out) {
         int n = 0;
         for (int k = 1; k <= N / 2; ++k) {
             AnalogSection c; c.order = 2; c.wp = w0; c.qp = bwQ(k, N);
-            if (k == 1 && N >= 2) c.qp *= q / 0.7071067811865476; // resonance on highest-Q pair
+            if (k == 1 && N >= 2) c.qp *= q * kCutQScale / 0.7071067811865476; // resonance on highest-Q pair (Q 1 = Butterworth)
             if (hp) { c.n2 = 1; c.zeros = ZeroKind::DoubleDC; } else { c.n0 = w0 * w0; }
             out[n++] = c;
         }
@@ -103,10 +104,10 @@ int designAnalog(const BandParams& p, AnalogSection* out) {
         return n;
     }
     case BandType::Notch:
-        s.wp = w0; s.qp = q; s.n2 = 1; s.n0 = w0 * w0; s.zeros = ZeroKind::Notch; s.wz = w0;
+        s.wp = w0; s.qp = q * kBellQScale; s.n2 = 1; s.n0 = w0 * w0; s.zeros = ZeroKind::Notch; s.wz = w0;
         out[0] = s; return 1;
     case BandType::BandPass:
-        s.wp = w0; s.qp = q; s.n1 = w0 / q; s.zeros = ZeroKind::SingleDC;
+        s.wp = w0; s.qp = q * kBellQScale; s.n1 = w0 / s.qp; s.zeros = ZeroKind::SingleDC;
         out[0] = s; return 1;
     }
     return 0;

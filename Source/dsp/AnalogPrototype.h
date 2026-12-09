@@ -10,6 +10,16 @@ enum class QMode { Proportional, Constant };
 // Single place to calibrate the Q convention against a reference (null tests).
 inline constexpr QMode kQMode = QMode::Proportional;
 inline constexpr double kMaxShelfQ = 10.0;
+// Q convention (calibrated against reference bounces, tools/calibration): the Q shown to the user acts as
+// Q x kBellQScale on bells, notch and band pass and on the resonance of the cuts (Q 1 = Butterworth cut), and as
+// kShelfQScale x Q^kShelfQExp on 12 dB/oct shelves and the tilt shelf (Q 1 = Butterworth shelf). The tilt shelf's gain is
+// the level of its high side; the low side gets the same amount with opposite sign (span = 2 x gain).
+// Measured: bells (Q 0.5 / 1 / 2 / 4 / 10), cuts (12 dB/oct Q 2, 24, 48 dB/oct), shelves (Q 0.71 / 1 / 2), tilt, band pass
+// and notch match the reference transfer functions within about 0.05 dB rms (30 Hz - 14 kHz; notch: outside its null).
+// dynamic bands: the detector reads this much hotter (calibrated: reference dynamic bell, threshold -30 dB, range -6 dB)
+inline constexpr double kDynDetectorOffsetDb = 1.8;
+inline constexpr double kBellQScale = 0.7071067811865476, kCutQScale = 0.7071067811865476, kShelfQScale = 0.7071067811865476,
+                        kShelfQExp = 0.46;
 
 // Dynamic EQ settings of a band (Phase B).
 struct DynParams {
@@ -17,7 +27,7 @@ struct DynParams {
     double rangeDb = 0.0;        // max gain offset (negative = compress/cut, positive = expand/boost)
     double thresholdDb = -20.0;  // detector threshold (dBFS of the band-passed detector signal)
     bool autoThreshold = false;  // threshold follows the slow average band level
-    double attackMs = 10.0, releaseMs = 100.0, kneeDb = 6.0;
+    double attackMs = 14.0, releaseMs = 94.0, kneeDb = 6.0;   // defaults = the reference's mid settings (calibrated)
     bool sidechain = false;      // detect from the external sidechain input
 };
 

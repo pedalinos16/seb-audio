@@ -17,7 +17,7 @@ NoiseEditor::NoiseEditor(NoiseProcessor& p)
              K { &tonal, &tonalL, "TONAL REDUCTION", np::kTonal, 0xffff7a8a, "Reduction of steady tones in the noise (hum, whine, fan tones) - can go deeper than the broadband part" },
              K { &threshold, &thresholdL, "THRESHOLD", np::kThreshold, 0xff8fb8ff, "Noise estimate scaled by this: higher catches more noise but touches quiet signal, lower is safer" },
              K { &artifact, &artifactL, "ARTIFACT CONTROL", np::kArtifact, 0xff7fe0c0, "Smoothing against 'musical noise' (twittering residue): higher is smoother, slightly less reduction on fast changes" } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k)); k->setTooltip(tip);
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k)); k->setTooltip(tip);
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);

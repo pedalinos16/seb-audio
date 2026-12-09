@@ -1,4 +1,5 @@
 #include "EssEngine.h"
+#include "EssTuning.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -77,7 +78,7 @@ void EssEngine::prepare(double sampleRate, int, int numChannels) {
         audioDelay[c].init(maxLa + 4096); detDelay[c].init(maxLa + 4096);
         smax[c].init(maxLa + 2);
     }
-    peakDecay = std::exp(-1.0 / (0.002 * fs));       // 2 ms peak hold-release inside the detector
+    peakDecay = std::exp(-1.0 / (kTune.peakDecayMs * 1e-3 * fs));   // peak hold-release inside the detector
     // split-band FIR: ~4 ms long (scaled with fs), Kaiser beta 8
     firLen = 2 * int(std::lround(0.002 * fs)) + 1;
     kernel.assign(size_t(firLen), 0.0); window.assign(size_t(firLen), 0.0);
@@ -102,7 +103,7 @@ void EssEngine::prepare(double sampleRate, int, int numChannels) {
     osLatency[2] = int(std::lround(dn1[0].pairLatencyBase() + (dn2[0].pairLatencyBase() + 1.0) / 2.0));
     dispLen = std::max(1, int(0.005 * fs));
     for (auto& r : relCoef) r = 1.0 - std::exp(-1.0 / (0.02 * fs));
-    fastRel = 1.0 - std::exp(-1.0 / (0.005 * fs));
+    fastRel = 1.0 - std::exp(-1.0 / (kTune.fastRelMs * 1e-3 * fs));
     sib.prepare(fs);
     learnSpec.assign(size_t(sib.bins() + 1), 0.0f);
     for (auto& d : levelAlign) d.init(int(0.02 * fs) + 16);
@@ -146,7 +147,7 @@ void EssEngine::applyStructure() noexcept {
         vocalDelay = pending.lookaheadOn && pending.mode == DetectMode::SingleVocal ? sib.analysisDelay() : 0;
         laFixed = pending.lookaheadOn ? int(std::lround(0.015 * fs)) : 0;
         preDelay = laFixed + vocalDelay;
-        if (first) { inS = dbToLin(cur.inputDb); thrS = cur.thresholdDb; rangeS = cur.rangeDb; outS = dbToLin(cur.outputDb); hpS = cur.hpHz; lpS = cur.lpHz; bypassMix = cur.bypass ? 1 : 0; }
+        if (first) { inS = dbToLin(cur.inputDb); thrS = cur.thresholdDb <= -79.9 ? -200.0 : effectiveThresholdDb(cur.thresholdDb); rangeS = cur.rangeDb; outS = dbToLin(cur.outputDb); hpS = cur.hpHz; lpS = cur.lpHz; bypassMix = cur.bypass ? 1 : 0; }
         reset();
         updateFilters();
         designKernel(hpS, lpS);
@@ -167,7 +168,7 @@ void EssEngine::processT(T* const* io, int numCh, int n, const T* const* sc, int
     const int wc = stereo ? 2 : 1;                         // work channels (L/R or M/S)
     const bool useSc = cur.sidechain && sc != nullptr && scCh > 0;
     const double sCoef = 1.0 - std::exp(-1.0 / (0.02 * fs)); // ~20 ms parameter smoothing
-    const double attCoef = 1.0 - std::exp(-1.0 / (std::max(lookahead / 2.5, 0.0002 * fs)));
+    const double attCoef = 1.0 - std::exp(-1.0 / (std::max(lookahead / kTune.attackDiv, kTune.attackMinMs * 1e-3 * fs)));
     const double link = std::clamp(cur.stereoLink, 0.0, 1.0);
     const double loudC = 1.0 - std::exp(-1.0 / (1.0 * fs));
     double scPeak = 0; float blkIn = 0, blkOut = 0;
@@ -175,7 +176,7 @@ void EssEngine::processT(T* const* io, int numCh, int n, const T* const* sc, int
     for (int i = 0; i < n; ++i) {
         // parameter smoothing (sample accurate)
         inS += sCoef * (dbToLin(cur.inputDb) - inS);
-        thrS += sCoef * ((cur.thresholdDb <= -79.9 ? -200.0 : cur.thresholdDb) - thrS);
+        thrS += sCoef * ((cur.thresholdDb <= -79.9 ? -200.0 : effectiveThresholdDb(cur.thresholdDb)) - thrS);
         rangeS += sCoef * (std::clamp(cur.rangeDb, 0.0, 24.0) - rangeS);
         outS += sCoef * (dbToLin(cur.outputDb) - outS);
         hpS += sCoef * (cur.hpHz - hpS); lpS += sCoef * (cur.lpHz - lpS);
@@ -229,9 +230,12 @@ void EssEngine::processT(T* const* io, int numCh, int n, const T* const* sc, int
             env[c] = std::max(std::abs(v), env[c] * peakDecay);
             scPeak = std::max(scPeak, std::abs(v));
             const double over = linToDb(env[c]) - thrEff;
-            target[c] = std::clamp(over, 0.0, rangeS) * typeAmt;   // limiter-like, reduction = overshoot (<= range)
+            if (kTune.satDb > 0) {   // calibrated law: a fraction of Range growing with the (soft-knee) overshoot
+                const double W = kTune.kneeDb, ok = W > 0 && std::abs(over) <= W / 2 ? (over + W / 2) * (over + W / 2) / (2 * W) : std::max(0.0, over);
+                target[c] = std::min(rangeS, rangeS * kTune.rangeScale * (1.0 - std::exp(-ok / kTune.satDb))) * typeAmt;   // never more than Range
+            } else target[c] = std::clamp(over, 0.0, rangeS) * typeAmt;   // limiter-like, reduction = overshoot (<= range)
             if (vocal) {                                   // only where sibilance is likely
-                const double t = std::clamp((sibL - 0.3) / 0.3, 0.0, 1.0);
+                const double t = std::clamp((sibL - kTune.sibLo) / kTune.sibSpan, 0.0, 1.0);
                 target[c] *= t * t * (3 - 2 * t);
             }
         }
@@ -261,13 +265,13 @@ void EssEngine::processT(T* const* io, int numCh, int n, const T* const* sc, int
             else {
                 // program-dependent release: short sibilants release fast, long ones slower (20..200 ms)
                 if (activeSamples[c] > 0) {
-                    const double relMs = std::clamp(20.0 + 0.5 * activeSamples[c] * 1000.0 / fs, 20.0, 200.0);
+                    const double relMs = std::clamp(kTune.relMinMs + kTune.relPerActive * activeSamples[c] * 1000.0 / fs, kTune.relMinMs, kTune.relMaxMs);
                     relCoef[c] = 1.0 - std::exp(-1.0 / (relMs * 1e-3 * fs));
                     activeSamples[c] = 0;
                 }
                 double rc = relCoef[c];
                 // Single Vocal: once the voice is voiced again, let go quickly (5 ms) instead of the program release
-                if (cur.mode == DetectMode::SingleVocal && sibL < 0.3) rc = std::max(rc, fastRel);
+                if (cur.mode == DetectMode::SingleVocal && sibL < kTune.sibLo) rc = std::max(rc, fastRel);
                 grCur[c] += rc * (t - grCur[c]);
             }
             gain[c] = dbToLin(-grCur[c]);

@@ -52,6 +52,13 @@ void PeqProcessor::pushAnalyzer(peq::AnalyzerFifo& f, const float* const* ch, in
 }
 
 template <typename T>
+void PeqProcessor::accumulatePeak(std::atomic<float>& dst, const T* const* ch, int nch, int n) noexcept {
+    T m = 0;
+    for (int c = 0; c < nch; ++c) for (int i = 0; i < n; ++i) m = std::max(m, std::abs(ch[c][i]));
+    if (float(m) > dst.load(std::memory_order_relaxed)) dst.store(float(m), std::memory_order_relaxed);
+}
+
+template <typename T>
 void PeqProcessor::processT(juce::AudioBuffer<T>& buffer) {
     juce::ScopedNoDenormals noDenormals;
     auto main = getBusBuffer(buffer, true, 0);
@@ -70,7 +77,17 @@ void PeqProcessor::processT(juce::AudioBuffer<T>& buffer) {
         if (scCh > 0) sc = scBuf.getArrayOfReadPointers();
         if constexpr (std::is_same_v<T, float>) if (scCh > 0) pushAnalyzer(scFifo, sc, scCh, n);
     }
-    if constexpr (std::is_same_v<T, float>) pushAnalyzer(preFifo, main.getArrayOfReadPointers(), nch, n);
+    if constexpr (std::is_same_v<T, float>) {
+        pushAnalyzer(preFifo, main.getArrayOfReadPointers(), nch, n);
+        if (assistActive.load(std::memory_order_relaxed) && nch > 0) {   // Mixing Assist learn pass (mono, pre EQ)
+            const int m = juce::jmin(n, monoScratch.getNumSamples());
+            auto* d = monoScratch.getWritePointer(0); auto* const* ch = main.getArrayOfReadPointers();
+            for (int i = 0; i < m; ++i) { float v = 0; for (int c = 0; c < nch; ++c) v += ch[c][i]; d[i] = v / float(nch); }
+            assistFifo.push(d, m);
+        }
+    }
+    accumulatePeak(inPeak, main.getArrayOfReadPointers(), nch, n);
+    engine.setOffline(isNonRealtime());
     engine.process(main.getArrayOfWritePointers(), nch, n, sc, scCh);
     {   // band solo: hear only the region the soloed band acts on
         const int sb = soloBand.load(std::memory_order_relaxed);
@@ -82,6 +99,7 @@ void PeqProcessor::processT(juce::AudioBuffer<T>& buffer) {
         }
     }
     if constexpr (std::is_same_v<T, float>) pushAnalyzer(postFifo, main.getArrayOfReadPointers(), nch, n);
+    accumulatePeak(outPeak, main.getArrayOfReadPointers(), nch, n);
 }
 
 void PeqProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { processT(b); }

@@ -16,7 +16,7 @@ PlosiveEditor::PlosiveEditor(PlosiveProcessor& p)
              K { &sens, &sensL, "SENSITIVITY", pp::kSensitivity, 0xffffc061, "How readily a low-frequency burst counts as a pop. Raise it until every pop is caught (markers), lower it if voice onsets get thinner." },
              K { &strength, &strengthL, "STRENGTH", pp::kStrength, 0xffff7a8a, "How far a pop is lowered (up to 30 dB below its level, down to just above the background)" },
              K { &limit, &limitL, "FREQUENCY LIMIT", pp::kLimit, 0xff8fb8ff, "Upper edge of the band that is lowered during a pop (most pops: 100-250 Hz)" } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k)); k->setTooltip(tip);
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k)); k->setTooltip(tip);
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);

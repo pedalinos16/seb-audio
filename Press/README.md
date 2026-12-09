@@ -13,13 +13,13 @@ Upward, TTM) — each a documented combination of detector (peak / RMS blend), f
 knee, attack / release scaling, two-stage program-dependent release, opto behaviour (release slows with depth and history,
 attack faster for big overshoots), upward gain computer, three-band TTM and gain-path saturation, all in
 `Source/dsp/PressTuning.h`. **Character**: Tube (asymmetric, even harmonics), Diode (odd), Bright (HF-emphasised) with Drive,
-pre/post routing and slow drift. **Side chain**: external input, listen, 6-band side-chain EQ with all PEQ shapes plus
+pre/post routing and slow drift. **Side chain**: external input, listen, 6-band side-chain EQ with all Equal shapes plus
 brickwall and all-pass, bands Stereo / Mid / Side. **Stereo**: link, Stereo, Mid/Side, Mid only, Side only, Mid > Side,
 Side > Mid. Oversampling up to 32× (linear phase) for the gain stage and character. 64-bit, smooth parameters.
 
 ## GUI
 Knee display (transfer curve + live dot), scrolling input / output / gain-change display, input / output / GR / momentary
-loudness meters, circular side-chain meter, side-chain EQ editor (PEQ interaction model), undo/redo, A/B, double-click value
+loudness meters, circular side-chain meter, side-chain EQ editor (Equal interaction model), undo/redo, A/B, double-click value
 entry.
 
 ## Verified (press_tests, press_state_tests)

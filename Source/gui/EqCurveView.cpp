@@ -8,9 +8,81 @@ bool differs(double a, double b) { return a < b || a > b; }
 constexpr float kFMin = 20.0f, kFMax = 20000.0f, kNodeR = 7.0f;
 }
 
+// ---------------------------------------------------------------- floating node card
+NodeCard::NodeCard() {
+    for (auto* b : { &soloB, &onB }) { b->setClickingTogglesState(true); addAndMakeVisible(b); }
+    soloB.setTooltip("Solo: hear only the frequency range this band acts on");
+    onB.setTooltip("Band on / off (the band keeps its settings)");
+    soloB.onClick = [this] { if (onSolo && band >= 0) onSolo(band, soloB.getToggleState()); };
+    onB.onClick = [this] { if (onEnable && band >= 0) onEnable(band, onB.getToggleState()); };
+    setSize(kW, kH); setVisible(false);
+}
+
+void NodeCard::show(int b, const BandParams& bp, float dynOffDb, bool soloed) {
+    const bool changed = b != band || bp.type != p.type || bp.enabled != p.enabled || bp.freq < p.freq || bp.freq > p.freq
+        || bp.gainDb < p.gainDb || bp.gainDb > p.gainDb || bp.q < p.q || bp.q > p.q || std::abs(dynOffDb - dyn) > 0.05f;
+    band = b; p = bp; dyn = dynOffDb;
+    const auto c = colours::band(b);
+    for (auto* bt : { &soloB, &onB }) bt->setColour(juce::TextButton::buttonOnColourId, c.withAlpha(0.55f));
+    soloB.setToggleState(soloed, juce::dontSendNotification);
+    onB.setToggleState(bp.enabled, juce::dontSendNotification);
+    if (!isVisible()) setVisible(true);
+    if (changed) repaint();
+}
+
+void NodeCard::resized() {
+    auto r = getLocalBounds().reduced(8, 6).removeFromTop(20);
+    onB.setBounds(r.removeFromRight(34)); r.removeFromRight(4); soloB.setBounds(r.removeFromRight(24));
+}
+
+void NodeCard::paint(juce::Graphics& g) {
+    const auto r = getLocalBounds().toFloat().reduced(0.5f);
+    const auto c = band >= 0 ? colours::band(band) : colours::grid;
+    g.setColour(juce::Colours::black.withAlpha(0.35f)); g.fillRoundedRectangle(r.translated(0, 2), 8.0f);
+    g.setGradientFill(juce::ColourGradient(juce::Colour(0xf5262a33), 0, 0, juce::Colour(0xf5181b21), 0, r.getBottom(), false));
+    g.fillRoundedRectangle(r, 8.0f);
+    g.setGradientFill(juce::ColourGradient(c.withAlpha(0.18f), 0, 0, c.withAlpha(0.0f), 0, 26, false));
+    g.fillRoundedRectangle(r.withHeight(26), 8.0f);
+    g.setColour(c.withAlpha(0.7f)); g.drawRoundedRectangle(r, 8.0f, 1.0f);
+    auto a = getLocalBounds().reduced(10, 6);
+    auto top = a.removeFromTop(20).withTrimmedRight(66);
+    g.setColour(p.enabled ? c : c.withSaturation(0.15f)); g.fillEllipse(top.removeFromLeft(10).withSizeKeepingCentre(9, 9).toFloat());
+    top.removeFromLeft(6);
+    g.setFont(juce::FontOptions(12.0f, juce::Font::bold).withKerningFactor(0.06f));
+    const juce::String bandText = "BAND " + juce::String(band + 1);
+    g.drawText(bandText, top, juce::Justification::centredLeft);
+    top.removeFromLeft(juce::GlyphArrangement::getStringWidthInt(juce::FontOptions(12.0f, juce::Font::bold).withKerningFactor(0.06f), bandText) + 8);
+    g.setColour(colours::gridText.brighter(0.3f)); g.setFont(juce::FontOptions(11.0f));
+    g.drawText(params::kTypeNames[int(p.type)] + (p.enabled ? juce::String() : juce::String("  (off)")), top, juce::Justification::centredLeft, true);
+    a.removeFromTop(4);
+    // values: FREQ | GAIN | Q (gain only for types that have one; the dynamic offset is shown after it)
+    juce::StringArray cols { params::freqToText(float(p.freq)) };
+    if (hasGain(p.type)) {
+        juce::String gt = params::gainToText(float(p.gainDb));
+        if (p.dyn.enabled && std::abs(dyn) > 0.05f) gt << " (" << (dyn > 0 ? "+" : "") << juce::String(dyn, 1) << ")";
+        cols.add(gt);
+    }
+    cols.add("Q " + params::qToText(float(p.q)));
+    const int w = a.getWidth() / cols.size();
+    g.setColour(colours::curve); g.setFont(juce::FontOptions(12.0f));
+    for (int i = 0; i < cols.size(); ++i) {
+        auto cell = a.removeFromLeft(w);
+        if (i > 0) { g.setColour(juce::Colours::white.withAlpha(0.08f)); g.drawVerticalLine(cell.getX() - 1, float(cell.getY() + 2), float(cell.getBottom() - 2)); g.setColour(colours::curve); }
+        g.drawText(cols[i], cell, i == 0 ? juce::Justification::centredLeft : juce::Justification::centred, true);
+    }
+}
+
+// ---------------------------------------------------------------- curve view
 EqCurveView::EqCurveView(PeqProcessor& p) : proc(p), state(p.apvts), panel(p.apvts) {
     for (int b = 0; b < 24; ++b) refs[size_t(b)].bind(p.apvts, b);
     addChildComponent(panel);
+    addChildComponent(card);
+    card.onSolo = [this](int b, bool s) { proc.soloBand = s ? b : -1; panel.refreshSolo(); repaint(); };
+    card.onEnable = [this](int b, bool on) {
+        auto* prm = state.getParameter(params::id(b, "on"));
+        prm->beginChangeGesture(); setParam(b, "on", on ? 1.0f : 0.0f); prm->endChangeGesture();
+        setUsed(b, true); curvesDirty = true;
+    };
     panel.onLayoutChange = [this] { panel.setSize(panel.getWidth(), panel.preferredHeight()); placePanel(); };
     panel.onSolo = [this](int b) { proc.soloBand = b; repaint(); };
     panel.getSolo = [this] { return proc.soloBand.load(); };
@@ -32,7 +104,7 @@ bool EqCurveView::isVisibleBand(int b) const { return isUsed(b) || bandParams(b)
 
 juce::Point<float> EqCurveView::nodePos(int b) const {
     const auto p = bandParams(b);
-    const float db = hasGain(p.type) ? float(p.type == BandType::TiltShelf ? p.gainDb * 0.5 : p.gainDb) : 0.0f;
+    const float db = hasGain(p.type) ? float(p.gainDb) : 0.0f;
     return { xForFreq(juce::jlimit(kFMin, kFMax, float(p.freq))), yForDb(juce::jlimit(-dbRange, dbRange, db)) };
 }
 
@@ -49,7 +121,22 @@ void EqCurveView::setParam(int b, const char* what, float value) {
 void EqCurveView::beginGesture(int b) { for (auto w : { "freq", "gain" }) state.getParameter(params::id(b, w))->beginChangeGesture(); }
 void EqCurveView::endGesture(int b) { for (auto w : { "freq", "gain" }) state.getParameter(params::id(b, w))->endChangeGesture(); }
 
+int EqCurveView::addBand(const BandParams& bp) {
+    for (int b = 0; b < 24; ++b) {
+        if (isVisibleBand(b)) continue;
+        setUsed(b, true);
+        int si = 1; for (int i = 0; i < 8; ++i) if (params::kSlopes[i] == bp.slopeDbPerOct) si = i;
+        const std::pair<const char*, float> vals[] = { { "type", float(int(bp.type)) }, { "q", float(bp.q) }, { "slope", float(si) },
+            { "place", float(int(bp.placement)) }, { "dyn", 0.0f }, { "freq", float(bp.freq) }, { "gain", float(bp.gainDb) }, { "on", 1.0f } };
+        for (auto& [w, v] : vals) { auto* prm = state.getParameter(params::id(b, w)); prm->beginChangeGesture(); setParam(b, w, v); prm->endChangeGesture(); }
+        curvesDirty = true;
+        return b;
+    }
+    return -1;
+}
+
 void EqCurveView::resized() {
+    ghostCurves.clear();
     plot = getLocalBounds().toFloat().withTrimmedLeft(14).withTrimmedRight(34).withTrimmedTop(6).withTrimmedBottom(18);
     curvesDirty = true; placePanel();
 }
@@ -73,6 +160,7 @@ void EqCurveView::timerCallback() {
     }
     if (curvesDirty) { rebuildCurves(); placePanel(); }
     panel.refreshSolo();
+    updateCard();
     repaint();
 }
 
@@ -180,6 +268,31 @@ void EqCurveView::paint(juce::Graphics& g) {
         juce::PathStrokeType(1.6f).createDashedStroke(dashed, p, dl, 2);
         g.setColour(colours::band(int(b)).withAlpha(0.9f)); g.fillPath(dashed);
     }
+    // Mixing Assist proposals: dashed curve + hollow numbered dot per proposal
+    if (!ghosts.empty()) {
+        const int n = juce::jmax(2, int(plot.getWidth() / 2));
+        if (ghostCurves.size() != ghosts.size() || (!ghostCurves.empty() && int(ghostCurves[0].size()) != n)) {
+            ghostCurves.assign(ghosts.size(), std::vector<float>(size_t(n)));
+            for (size_t k = 0; k < ghosts.size(); ++k)
+                for (int i = 0; i < n; ++i)
+                    ghostCurves[k][size_t(i)] = float(20.0 * std::log10(std::max(1e-9, std::abs(evalBandAnalog(ghosts[k].p, freqForX(plot.getX() + plot.getWidth() * float(i) / float(n - 1)))))));
+        }
+        const auto gc = juce::Colour(0xffe8e2a0);
+        for (size_t k = 0; k < ghosts.size(); ++k) {
+            const bool hi = ghosts[k].label == ghostHi;
+            juce::Path dashed; const float dl[] = { 5.0f, 4.0f };
+            juce::PathStrokeType(hi ? 1.8f : 1.2f).createDashedStroke(dashed, pathFor(ghostCurves[k]), dl, 2);
+            g.setColour(gc.withAlpha(hi ? 0.95f : 0.55f)); g.fillPath(dashed);
+            const auto& gp = ghosts[k].p;
+            const juce::Point<float> pos { xForFreq(juce::jlimit(kFMin, kFMax, float(gp.freq))),
+                                           yForDb(juce::jlimit(-dbRange, dbRange, hasGain(gp.type) ? float(gp.gainDb) : 0.0f)) };
+            const float r = hi ? 9.0f : 8.0f;
+            g.setColour(colours::bg.withAlpha(0.85f)); g.fillEllipse(pos.x - r, pos.y - r, 2 * r, 2 * r);
+            g.setColour(gc.withAlpha(hi ? 1.0f : 0.8f)); g.drawEllipse(pos.x - r, pos.y - r, 2 * r, 2 * r, 1.4f);
+            g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
+            g.drawText(juce::String(ghosts[k].label), juce::Rectangle<float>(pos.x - r, pos.y - r, 2 * r, 2 * r), juce::Justification::centred);
+        }
+    }
     if (!totalDb.empty()) {
         const auto tp = pathFor(totalDb);
         auto under = tp; under.lineTo(plot.getRight(), yForDb(0)); under.lineTo(plot.getX(), yForDb(0)); under.closeSubPath();
@@ -193,7 +306,7 @@ void EqCurveView::paint(juce::Graphics& g) {
         const auto p = bandParams(b);
         if (!p.dyn.enabled || !hasGain(p.type) || std::abs(p.dyn.rangeDb) < 0.01) continue;
         const auto pos = nodePos(b);
-        const float scale = p.type == BandType::TiltShelf ? 0.5f : 1.0f;
+        const float scale = 1.0f;
         const float y1 = yForDb(juce::jlimit(-dbRange, dbRange, float(p.gainDb + p.dyn.rangeDb) * scale));
         g.setColour(colours::band(b).withAlpha(0.6f));
         g.drawLine(pos.x, pos.y, pos.x, y1, 3.0f);
@@ -236,24 +349,38 @@ void EqCurveView::paint(juce::Graphics& g) {
         g.setColour(colours::bg); g.setFont(juce::FontOptions(9.5f, juce::Font::bold));
         g.drawText(juce::String(b + 1), juce::Rectangle<float>(pos.x - r, pos.y - r, 2 * r, 2 * r), juce::Justification::centred);
     }
-    // hover label
-    const int lb = dragging >= 0 ? dragging : hovered;
-    if (lb >= 0) {
-        const auto p = bandParams(lb);
-        juce::String t = params::freqToText(float(p.freq));
-        if (hasGain(p.type)) t << "  " << params::gainToText(float(p.gainDb));
-        if (p.dyn.enabled && hasGain(p.type)) t << "  dyn " << params::gainToText(dynOff[size_t(lb)]);
-        t << "  Q " << params::qToText(float(p.q));
-        const auto pos = nodePos(lb);
-        juce::Rectangle<float> box(pos.x + 16, pos.y - 30, 14.0f + 6.4f * float(t.length()), 22);
-        if (box.getRight() > plot.getRight()) box.setX(pos.x - 12 - box.getWidth());
-        if (box.getY() < plot.getY()) box.setY(pos.y + 10);
-        g.setColour(colours::panel.withAlpha(0.95f)); g.fillRoundedRectangle(box, 5);
-        g.setColour(colours::band(lb).withAlpha(0.6f)); g.drawRoundedRectangle(box, 5, 1.0f);
-        g.setColour(colours::curve); g.setFont(juce::FontOptions(11.5f));
-        g.drawText(t, box, juce::Justification::centred);
-    }
     g.restoreState();
+}
+
+void EqCurveView::updateCard() {
+    // the band under the mouse (dot or curve) or being dragged; kept briefly so the mouse can reach its buttons
+    int b = dragging >= 0 ? dragging : (hovered >= 0 ? hovered : curveHover);
+    if (b >= 0 && !isVisibleBand(b)) b = -1;
+    if (b < 0 && card.isVisible()) {
+        if (card.isMouseOverOrDragging(true) && isVisibleBand(card.getBand())) b = card.getBand(), cardGrace = 30;
+        else if (cardGrace > 0) { --cardGrace; b = isVisibleBand(card.getBand()) ? card.getBand() : -1; }
+    } else if (b >= 0) cardGrace = 30;
+    if (b < 0) { if (card.isVisible()) card.setVisible(false); return; }
+    card.show(b, bandParams(b), dynOff[size_t(b)], proc.soloBand.load() == b);
+    // beside the dot (never over it), flipped at the edges; avoids the band panel
+    const auto pos = nodePos(b);
+    juce::Rectangle<int> box(int(pos.x) + 14, int(pos.y) - NodeCard::kH - 10, NodeCard::kW, NodeCard::kH);
+    if (box.getRight() > int(plot.getRight())) box.setX(int(pos.x) - 14 - NodeCard::kW);
+    if (box.getY() < int(plot.getY())) box.setY(int(pos.y) + 12);
+    if (panel.isVisible() && box.intersects(panel.getBounds()))
+        box.setY(panel.getY() > int(pos.y) ? panel.getY() - NodeCard::kH - 6 : panel.getBottom() + 6);
+    box = box.constrainedWithin(getLocalBounds().reduced(2));
+    if (card.getBounds() != box) card.setBounds(box);
+}
+
+juce::String EqCurveView::getTooltip() {
+    const auto m = getMouseXYRelative().toFloat();
+    if (hitNode(m) >= 0)
+        return "Drag: frequency and gain (Shift: fine)\nMouse wheel: Q\nDouble-click: band on/off\n"
+               "Right-click: type, slope, stereo\nAlt+click: delete  -  Alt+Shift+hold: solo";
+    if (hitCurve(m) >= 0) return "Click the curve to select its band";
+    if (plot.contains(m)) return "Double-click or click and drag: add a band here";
+    return {};
 }
 
 void EqCurveView::placePanel() {
@@ -347,7 +474,7 @@ void EqCurveView::mouseDrag(const juce::MouseEvent& e) {
     setParam(dragging, "freq", f);
     const auto p = bandParams(dragging);
     if (hasGain(p.type)) {
-        const float scale = p.type == BandType::TiltShelf ? 2.0f : 1.0f;
+        const float scale = 1.0f;
         const float g = juce::jlimit(-30.0f, 30.0f, dragG0 - d.y / (plot.getHeight() * 0.5f) * dbRange * scale);
         setParam(dragging, "gain", g);
     }

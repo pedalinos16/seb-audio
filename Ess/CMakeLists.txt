@@ -30,7 +30,7 @@ if(PEQ_BUILD_PLUGIN)
     FORMATS ${PEQ_FORMATS}
     PRODUCT_NAME "SebAudio_Ess"
     PLUGIN_NAME "Ess"
-    VERSION 2.0.0
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.ess"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE

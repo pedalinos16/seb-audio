@@ -16,7 +16,7 @@ other plug-ins by the top-level `./build.sh`; release packages (AU + VST3) by `t
 | Lookahead | on/off (LA), 0 … 15 ms, 10 | on: constant latency 15 ms (+10 ms in Single Vocal) + split/OS, the knob only shifts the detection; off: zero latency, wide band, no oversampling |
 | Oversampling | Off / 2× / 4× | linear-phase, around the gain stage |
 | Stereo Link | 0 … 100 %, 100 | plus Stereo / Mid only / Side only |
-| Sidechain | on/off | detect from the external side-chain bus (Logic: plug-in header) |
+| Sidechain | on/off | detect from the external side-chain bus (chosen in the host's plug-in header) |
 | Listen | Off / Trigger / Delta | Trigger = detection signal, Delta = what is removed |
 | Input / Output | ±24 dB each | |
 | Undo / Redo, A / B / A>B | | every click starts an undo step; A/B swaps complete settings |

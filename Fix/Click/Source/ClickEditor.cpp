@@ -16,7 +16,7 @@ ClickEditor::ClickEditor(ClickProcessor& p)
              K { &sens, &sensL, "SENSITIVITY", cp::kSensitivity, 0xffffc061, "How readily something counts as a click. Too high can touch sharp transients of the music." },
              K { &widen, &widenL, "CLICK WIDENING", cp::kWiden, 0xff8fb8ff, "Extends the repaired area around each click - for clicks and smacks with a decaying tail" },
              K { &skew, &skewL, "FREQUENCY SKEW", cp::kSkew, 0xff8fb8ff, "Negative: low, wide clicks (vinyl) - longer clicks allowed, more sensitive. Positive: sharp mid / high clicks (Clicks mode)" } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k)); k->setTooltip(tip);
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k)); k->setTooltip(tip);
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);

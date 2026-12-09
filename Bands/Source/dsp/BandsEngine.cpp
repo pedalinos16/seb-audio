@@ -1,4 +1,5 @@
 #include "BandsEngine.h"
+#include "BandsTuning.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -22,7 +23,7 @@ double staticGain(const BandSettings& b, double L) noexcept {
     switch (b.mode) {
     case DynMode::Compress:
     case DynMode::Limit: return std::max(-Rg, -(1.0 - 1.0 / R) * knee(L - T));
-    case DynMode::Expand: return std::max(-Rg, -(R - 1.0) * knee(T - L));
+    case DynMode::Expand: return std::max(-Rg, -(1.0 - 1.0 / R) * kExpandSlopeMul * knee(T + kExpandThreshOffsetDb - L));
     case DynMode::Gate: { const double u = knee(T - L); return W > 0 ? std::max(-Rg, -Rg * std::min(1.0, u / std::max(W, 1e-9))) : (L < T ? -Rg : 0.0); }
     case DynMode::Upward: return std::min(Rg, (1.0 - 1.0 / R) * knee(T - L));
     }

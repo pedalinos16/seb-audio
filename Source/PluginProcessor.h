@@ -21,7 +21,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "PEQ"; }
+    const juce::String getName() const override { return "Equal"; }
     bool acceptsMidi() const override { return false; }
     bool producesMidi() const override { return false; }
     double getTailLengthSeconds() const override { return 0.5; }
@@ -42,10 +42,16 @@ public:
     // band solo (GUI only, not saved / automated): index of the soloed band, -1 = off
     std::atomic<int> soloBand { -1 };
     std::atomic<double> currentRate { 48000.0 };
+    // in/out peak (linear, max over both channels) since the editor last read it: GUI takes it with exchange(0)
+    std::atomic<float> inPeak { 0.0f }, outPeak { 0.0f };
+    // Mixing Assist "learn" pass: while set, the input (before the EQ, mono) is also pushed to assistFifo
+    peq::AnalyzerFifo assistFifo;
+    std::atomic<bool> assistActive { false };
 
 private:
     template <typename T> void processT(juce::AudioBuffer<T>&);
     void pushAnalyzer(peq::AnalyzerFifo&, const float* const* ch, int nch, int n) noexcept;
+    template <typename T> static void accumulatePeak(std::atomic<float>&, const T* const* ch, int nch, int n) noexcept;
     peq::EqEngine engine;
     peq::SoloFilter solo;
     std::array<peq::params::BandRefs, peq::params::kNumBands> refs;

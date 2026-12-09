@@ -11,8 +11,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout() {
     l.add(std::make_unique<AudioParameterFloat>(ParameterID { kGain, 1 }, "Gain", NormalisableRange<float>(0.0f, 30.0f, 0.01f), 0.0f, num(2, "dB")));
     l.add(std::make_unique<AudioParameterFloat>(ParameterID { kCeiling, 1 }, "Output Level", NormalisableRange<float>(-30.0f, 0.0f, 0.01f), -0.1f, num(2, "dB")));
     l.add(std::make_unique<AudioParameterFloat>(ParameterID { kLookahead, 1 }, "Lookahead", NormalisableRange<float>(0.0f, 5.0f, 0.01f), 1.0f, num(2, "ms")));
-    l.add(std::make_unique<AudioParameterFloat>(ParameterID { kAttack, 1 }, "Attack", skewed(0.0f, 1000.0f, 30.0f), 10.0f, num(1, "ms")));
-    l.add(std::make_unique<AudioParameterFloat>(ParameterID { kRelease, 1 }, "Release", skewed(1.0f, 1000.0f, 100.0f), 100.0f, num(0, "ms")));
+    l.add(std::make_unique<AudioParameterFloat>(ParameterID { kAttack, 1 }, "Attack", skewed(0.0f, 1000.0f, 30.0f), 274.9f, num(1, "ms")));
+    l.add(std::make_unique<AudioParameterFloat>(ParameterID { kRelease, 1 }, "Release", skewed(1.0f, 1000.0f, 100.0f), 400.0f, num(0, "ms")));
     l.add(std::make_unique<AudioParameterFloat>(ParameterID { kLinkT, 1 }, "Transient Link", NormalisableRange<float>(0.0f, 100.0f, 0.1f), 75.0f, num(0, "%")));
     l.add(std::make_unique<AudioParameterFloat>(ParameterID { kLinkR, 1 }, "Release Link", NormalisableRange<float>(0.0f, 100.0f, 0.1f), 100.0f, num(0, "%")));
     l.add(std::make_unique<AudioParameterChoice>(ParameterID { kStyle, 1 }, "Style", styleNames(), 5));

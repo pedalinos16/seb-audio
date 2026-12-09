@@ -8,10 +8,10 @@ Seb Audio: ten precise, great-looking mixing and mastering plug-ins plus the rep
 
 Includes 102 factory presets for vocals, drums, guitar, bass, keys, mix bus and mastering.
 
-Audio Unit and VST3 · macOS 11+ · Apple Silicon and Intel.
+Audio Unit and VST3 · macOS 11+ · Apple Silicon and Intel. VST3 · Windows 10 (1809+) / 11 · x64.
 
 ## Per plug-in
-**PEQ – Dynamic EQ.** 24 bands with analog-matched curves, slopes up to 96 dB/oct, stereo/mid/side placement and dynamic EQ on every band. Choose Zero Latency, Natural Phase or Linear Phase. Band solo and a real-time pre/post/side-chain analyzer make finding problems fast.
+**Equal – Dynamic EQ.** 24 bands with analog-matched curves, slopes up to 96 dB/oct, stereo/mid/side placement and dynamic EQ on every band. Choose Zero Latency, Natural Phase or Linear Phase. Band solo and a real-time pre/post/side-chain analyzer make finding problems fast.
 
 **Ess – De-esser.** Recognises sibilants by their character, not just their level, so vowels and bright voices stay untouched. Wide band, split band or spectral processing, separate S and SH amounts, auto threshold, Learn, and a scrolling display that labels every reduced sibilant.
 
@@ -23,7 +23,7 @@ Audio Unit and VST3 · macOS 11+ · Apple Silicon and Intel.
 
 **Press – Compressor.** Fourteen styles from clean to vari-mu, opto and pumping, plus tube, diode and bright saturation. Lookahead, hold, auto release, six stereo modes and a six-band side-chain EQ with brickwall filters. Knee display and level history show exactly what happens.
 
-**Rider – Vocal leveler.** Rides your vocal like an engineer on the fader. Set a target, let Rider follow the music through the side chain, and write the moves straight to your DAW's automation – or override them by hand at any time.
+**Ride – Vocal leveler.** Rides your vocal like an engineer on the fader. Set a target, let Ride follow the music through the side chain, and write the moves straight to your DAW's automation – or override them by hand at any time.
 
 **Hours – Project time tracking.** Knows how long you really worked on a song: it counts while your DAW is in front and you are working (or while it plays), pauses by itself when you take a break, splits the time into tasks like recording, editing and mixing, shows costs against your hourly rate and budget, and exports CSV or a printable report. It keeps a safety log, so time counted after your last save is never lost – and it uses no CPU.
 

@@ -35,7 +35,7 @@ EssEditor::EssEditor(EssProcessor& p)
     for (auto [k, l, name, id, col] : { K { &thr, &thrL, "THRESHOLD", ep::kThreshold, 0xffc58bff }, K { &range, &rangeL, "RANGE", ep::kRange, 0xffff7a8a },
                                         K { &lookahead, &laL, "LOOKAHEAD", ep::kLookahead, 0xff8fb8ff }, K { &link, &linkL, "STEREO LINK", ep::kLink, 0xff8fb8ff },
                                         K { &sAmt, &sL, "S", ep::kSAmount, 0xffffb44d }, K { &shAmt, &shL, "SH", ep::kShAmount, 0xffffb44d } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k));
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k));
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
@@ -44,13 +44,19 @@ EssEditor::EssEditor(EssProcessor& p)
     thr.getProperties().set("minText", "-60 dB"); thr.getProperties().set("maxText", "0 dB");
     range.getProperties().set("minText", "0 dB"); range.getProperties().set("maxText", "24 dB");
     thr.meter = [this] { return proc.engine.meterDetectDb.load(); };
+    thr.setTooltip("Level above which sibilants are reduced; the green ring shows the detection level. Lower = more de-essing (default -20 dB)");
+    range.setTooltip("Maximum reduction applied to a sibilant (0-24 dB, default 12 dB)");
+    lookahead.setTooltip("Shifts the detection ahead of the audio so reduction starts before the sibilant (0-15 ms); latency stays constant");
+    link.setTooltip("How strongly both channels share the same reduction: 100 % = linked, 0 % = each channel on its own");
     sAmt.setTooltip("Strength for bright S sounds (spectral centroid above ~5 kHz)");
     shAmt.setTooltip("Strength for darker SH sounds (centroid ~2.5-4.5 kHz); lower the detection band to ~2 kHz to catch them");
+    input.setTooltip("Input gain before the de-esser (-24 to +24 dB); changes how hard the threshold is hit");
+    output.setTooltip("Output gain after the de-esser (-24 to +24 dB)");
     for (auto [s, id, nm] : { std::tuple { &input, ep::kInput, "IN" }, std::tuple { &output, ep::kOutput, "OUT" } }) {
         s->setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0); s->setTextValueSuffix(" dB");
         s->setColour(juce::Slider::trackColourId, kSignature.withAlpha(0.35f)); s->setColour(juce::Slider::backgroundColourId, juce::Colour(0xff15181d));
         s->setColour(juce::Slider::textBoxTextColourId, colours::curve);
-        sAtt.push_back(std::make_unique<SA>(p.apvts, id, *s)); s->setDoubleClickReturnValue(true, 0.0); addAndMakeVisible(s);
+        sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *s)); addAndMakeVisible(s);
     }
     for (auto [l, t] : { std::pair { &modeL, "MODE" }, std::pair { &procL, "PROCESSING" }, std::pair { &scL, "SIDE CHAIN" } }) { styleLabel(*l, t, 10.5f); addAndMakeVisible(l); }
     for (auto [l, t] : { std::pair { &osL, "Oversampling" }, std::pair { &inL, "Input" }, std::pair { &outL, "Output" } }) {
@@ -59,6 +65,8 @@ EssEditor::EssEditor(EssProcessor& p)
     }
     oversampling.addItemList({ "Off", "2x", "4x" }, 1); stereoMode.addItemList({ "Stereo", "Mid only", "Side only" }, 1);
     cAtt.push_back(std::make_unique<CA>(p.apvts, ep::kOversampling, oversampling)); cAtt.push_back(std::make_unique<CA>(p.apvts, ep::kStereoMode, stereoMode));
+    oversampling.setTooltip("Linear-phase oversampling around the gain stage (Off / 2x / 4x); adds latency. Needs lookahead on");
+    stereoMode.setTooltip("Which part of the signal is de-essed: full stereo, only the mid (centre) or only the side");
     addAndMakeVisible(oversampling); addAndMakeVisible(stereoMode);
 
     // segmented groups (radio-like, driven by choice parameters)
@@ -74,6 +82,12 @@ EssEditor::EssEditor(EssProcessor& p)
     vocalB.onClick = [this] { setChoice(ep::kMode, 1); }; allroundB.onClick = [this] { setChoice(ep::kMode, 0); };
     wideB.onClick = [this] { setChoice(ep::kProcessing, 0); }; splitB.onClick = [this] { setChoice(ep::kProcessing, 1); }; specB.onClick = [this] { setChoice(ep::kProcessing, 2); };
     scInB.onClick = [this] { setChoice(ep::kSidechain, 0); }; scExtB.onClick = [this] { setChoice(ep::kSidechain, 1); };
+    vocalB.setTooltip("Single Vocal: sibilance-aware detection that leaves voiced sounds alone, even bright ones (+10 ms latency)");
+    allroundB.setTooltip("Allround: classic level detection in the band (works like a high-frequency limiter), for any source");
+    wideB.setTooltip("Wide band: the whole signal is turned down while a sibilant is reduced");
+    splitB.setTooltip("Split band: only the range above the detection high-pass is reduced (linear phase)");
+    scInB.setTooltip("Detect from the plug-in's own input");
+    scExtB.setTooltip("Detect from the external side-chain input");
     specB.setTooltip("Spectral: reduces only the frequencies the sibilant occupies (keeps air and harmonics)");
     auditionB.setClickingTogglesState(false); auditionB.setColour(juce::TextButton::buttonOnColourId, kSignature);
     auditionB.setTooltip("Listen to the detection band (trigger)");

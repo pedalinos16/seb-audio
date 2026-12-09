@@ -6,8 +6,25 @@
 class BandsProcessor;
 
 namespace bands::ui {
+// Floating card at the hovered / dragged band (next to its threshold handle): band, mode, range, threshold, ratio,
+// range, live gain change, and Solo / Mute / Bypass buttons. Same look and behaviour as PEQ's band card.
+class BandCard : public juce::Component {
+public:
+    BandCard();
+    struct Info { int band = -1; juce::String mode, range, values; float liveGain = 0; bool solo = false, mute = false, bypass = false; };
+    void show(const Info&);
+    int getBand() const { return info.band; }
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    std::function<void(int band, const char* param, bool on)> onToggle;
+    static constexpr int kW = 250, kH = 56;
+private:
+    Info info;
+    juce::TextButton soloB { "S" }, muteB { "M" }, bypB { "BYP" };
+};
+
 // Interactive multiband display: analyzer (pre/post, freeze), band regions with edges, threshold lines, live gain curves.
-class BandsGraph : public juce::Component, private juce::Timer {
+class BandsGraph : public juce::Component, public juce::TooltipClient, private juce::Timer {
 public:
     explicit BandsGraph(BandsProcessor&);
     ~BandsGraph() override;
@@ -20,6 +37,8 @@ public:
     void mouseUp(const juce::MouseEvent&) override;
     void mouseDoubleClick(const juce::MouseEvent&) override;
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    juce::String getTooltip() override;            // context help: band body / edge / empty area
+    void hoverBand(int b) { hovered = b; hoverHit = Hit::Body; updateCard(); }   // tests: show the card
     std::function<void(int)> onSelect;            // selected band changed (-1 = none)
     int selected() const noexcept;
     void select(int b);
@@ -42,6 +61,9 @@ private:
     void endGestures();
     int createBand(float freq, float thrDb);
     void showMenu(int b);
+    void updateCard();
+    BandCard card;
+    int cardGrace = 0;
     float snapFreq(int self, float f, float x) const;
     BandsProcessor& proc;
     params::Refs refs;

@@ -9,6 +9,7 @@ if(PEQ_BUILD_TESTS)
   add_executable(fixplosive_tests tests/PlosiveTests.cpp)
   target_link_libraries(fixplosive_tests PRIVATE fixplosive_dsp Catch2::Catch2WithMain)
   add_test(NAME fixplosive_dsp COMMAND fixplosive_tests)
+  set_tests_properties(fixplosive_dsp PROPERTIES RUN_SERIAL TRUE)   # measures CPU time: not next to other tests
 endif()
 if(PEQ_BUILD_PLUGIN)
   set(FIXPLOSIVE_GUI_SOURCES Source/PlosiveProcessor.cpp Source/PlosiveEditor.cpp Source/PlosiveParameters.cpp Source/gui/PlosiveDisplay.cpp ${CMAKE_SOURCE_DIR}/Source/gui/PeqLookAndFeel.cpp)
@@ -20,7 +21,7 @@ if(PEQ_BUILD_PLUGIN)
     PRODUCT_NAME "SebAudio_FixPlosive"
     PLUGIN_NAME "Fix Plosive"
     DESCRIPTION "Plosive pop removal"
-    VERSION 2.1.0
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.fixplosive"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE COPY_PLUGIN_AFTER_BUILD FALSE

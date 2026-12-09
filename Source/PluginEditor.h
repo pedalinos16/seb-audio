@@ -1,6 +1,7 @@
 #pragma once
 #include "PluginProcessor.h"
 #include "gui/EqCurveView.h"
+#include "gui/AssistPanel.h"
 #include "gui/PeqLookAndFeel.h"
 
 class PeqEditor : public juce::AudioProcessorEditor, private juce::Timer {
@@ -21,10 +22,13 @@ private:
     peq::ui::EqCurveView curve;
     juce::ComboBox range, phase, res;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> phaseAtt, resAtt;
-    juce::TextButton analyzer { "ANALYZER" }, pre { "PRE" }, post { "POST" }, scBtn { "SC" };
+    juce::TextButton analyzer { "ANALYZER" }, pre { "PRE" }, post { "POST" }, scBtn { "SC" }, assistBtn { "ASSIST" };
+    peq::ui::AssistPanel assist;
     juce::Slider out { juce::Slider::LinearBar, juce::Slider::NoTextBox };
     juce::Label outL, rangeL, phaseL;
     juce::AudioProcessorValueTreeState::SliderAttachment outAtt;
-    juce::Rectangle<int> header, status, graphFrame;
-    float outHold = -90;
+    juce::Rectangle<int> header, status, graphFrame, meterArea;
+    float inMeter = -100, outMeter = -100, inHold = -100, outHold = -100;
+    int statusTick = 0;
+    int inHoldAge = 0, outHoldAge = 0;
 };

@@ -1,4 +1,5 @@
 #include "CalmEngine.h"
+#include "CalmTuning.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -55,8 +56,8 @@ void CalmEngine::configure(int r, int q) noexcept {
         dispBin0[size_t(p)] = std::clamp(int(fa * N / fs), 1, N / 2); dispBin1[size_t(p)] = std::clamp(int(fb * N / fs), dispBin0[size_t(p)], N / 2);
     }
     weightsDirty = true; lastDetail = -1;
-    detRise = 1.0 - std::exp(-H / (0.002 * fs));
-    detFall = 1.0 - std::exp(-H / (0.020 * fs));
+    detRise = 1.0 - std::exp(-H / (kTune.detRiseMs * 1e-3 * fs));
+    detFall = 1.0 - std::exp(-H / (kTune.detFallMs * 1e-3 * fs));
     // autocorrelation of the analysis window^2 (Hann) for normalising the pitch autocorrelation
     for (int l = 0; l < N; ++l) { double a = 0; for (int i = 0; i + l < N; ++i) a += win[size_t(i)] * win[size_t(i)] * win[size_t(i + l)] * win[size_t(i + l)]; winAc[size_t(l)] = a; }
     reset();
@@ -182,18 +183,18 @@ void CalmEngine::updateWeights() noexcept {
     for (int k = 0; k <= N / 2; ++k) {
         const double f = std::max(20.0, k * fs / N);
         const double lo = 1.0 / (1.0 + std::pow(f / 400.0, 1.5)), hi = 1.0 / (1.0 + std::pow(2000.0 / f, 1.5));
-        const double base = std::pow(f / 1000.0, -0.5);
+        const double base = std::pow(f / 1000.0, kTune.timeExp);
         const double aS = std::pow(4.0, cur.attackTiltLow * lo + cur.attackTiltHigh * hi);
         const double rS = std::pow(4.0, cur.releaseTiltLow * lo + cur.releaseTiltHigh * hi);
         const double ta = std::max(1e-4, cur.attackMs * 1e-3 * base * aS), tr = std::max(1e-3, cur.releaseMs * 1e-3 * base * rS);
         tauA[size_t(k)] = 1.0 - std::exp(-H / (ta * fs));
         tauR[size_t(k)] = 1.0 - std::exp(-H / (tr * fs));
         detailEff[size_t(k)] = std::clamp(cur.detail + 5.0 * (cur.detailTiltLow * lo + cur.detailTiltHigh * hi), 0.0, 10.0);
-        marginDb[size_t(k)] = 3.0 + 0.4 * detailEff[size_t(k)];   // 3 dB noise allowance + selectivity
+        marginDb[size_t(k)] = kTune.marginBase + kTune.marginPerDetail * detailEff[size_t(k)];   // 3 dB noise allowance + selectivity
     }
     updateEnvelopeWindows();
     // Soft mode: higher detail -> slightly slower detection smoothing (fewer artefacts of narrow cuts)
-    const double fallMs = cur.mode == Mode::Soft ? 20.0 * (1.0 + 0.1 * std::clamp(cur.detail, 0.0, 10.0)) : 20.0;
+    const double fallMs = cur.mode == Mode::Soft ? kTune.detFallMs * (1.0 + kTune.softFallPerDetail * std::clamp(cur.detail, 0.0, 10.0)) : kTune.detFallMs;
     detFall = 1.0 - std::exp(-H / (fallMs * 1e-3 * fs));
     weightsDirty = false;
 }
@@ -201,7 +202,7 @@ void CalmEngine::updateWeights() noexcept {
 void CalmEngine::updateEnvelopeWindows() noexcept {
     // envelope = mean (in dB) over +-width/2 octaves; detail 0 -> 2 octaves, 10 -> 1/6 octave (per bin, tilt aware)
     for (int k = 0; k <= N / 2; ++k) {
-        const double widthOct = 2.0 * std::pow(2.0, -detailEff[size_t(k)] / 2.8);
+        const double widthOct = kTune.envWidthOct * std::pow(2.0, -detailEff[size_t(k)] / kTune.envDetailDiv);
         const double r = std::pow(2.0, widthOct / 2);
         envLo[size_t(k)] = std::clamp(int(std::floor(k / r)) - 2, 1, N / 2);
         envHi[size_t(k)] = std::clamp(int(std::ceil(k * r)) + 2, 1, N / 2);
@@ -244,8 +245,8 @@ void CalmEngine::processFrame(bool stereo, bool useSc) noexcept {
             for (int c = 0; c < 2; ++c) pDb[c][size_t(k)] = cur.link * lp + (1 - cur.link) * pDb[c][size_t(k)];
         }
     }
-    const double depthK = std::clamp(cur.depth, 0.0, 20.0) / 10.0;
     const bool hard = cur.mode == Mode::Hard;
+    const double depthK = 0.5 * std::pow(std::clamp(cur.depth, 0.0, 20.0) / 5.0, hard ? kTune.hardDepthExp : kTune.depthExp);   // 0.5 at Depth 5
     float maxRed = 0;
     const double focus = std::clamp(cur.focus, -1.0, 1.0);
     const double protect = std::clamp(cur.harmonicProtect, 0.0, 1.0);
@@ -277,11 +278,11 @@ void CalmEngine::processFrame(bool stereo, bool useSc) noexcept {
             double gr;
             if (hard) {
                 // Hard: linear above the envelope, scaled by how loud the bin is (fixed threshold -> level dependent)
-                const double lev = std::clamp((P[size_t(k)] - absOffset + 60.0) / 50.0, 0.0, 1.0); // -60..-10 dBFS
-                gr = depthK * e * 1.6 * lev;
+                const double lev = std::clamp((P[size_t(k)] - absOffset + 60.0 - kTune.hardLevelOffset) / kTune.hardLevelSpan, 0.0, 1.0);
+                gr = depthK * e * kTune.hardGain * lev;
             } else {
                 // Soft: saturating curve, relative to the envelope only (adaptive / level independent)
-                gr = depthK * 12.0 * std::log1p(e / 12.0);
+                gr = depthK * kTune.softGain * kTune.softKnee * std::log1p(e / kTune.softKnee);
             }
             // the frozen (static) notch already removes part of it: the dynamic filter only does the rest
             grTarget[size_t(k)] = std::max(0.0, std::min(gr * chScale, std::clamp(cur.maxCutDb, 0.0, 40.0)) - staticDb[size_t(k)]);

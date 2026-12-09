@@ -11,7 +11,8 @@ using namespace calm;
 constexpr double kPi = std::numbers::pi;
 struct St { std::vector<double> L, R; };
 // most tests use the linear-phase STFT path (latency = FFT size); the minimum-phase default has its own tests
-inline CalmParams lin() { auto p = defaultParams(); p.phase = Phase::Linear; return p; }
+// tests use a strong setting (Depth 10): the calibrated depth law (Depth^2.19) gives ~2 dB on a strong resonance at Depth 5
+inline CalmParams lin() { auto p = defaultParams(); p.phase = Phase::Linear; p.depth = 10; return p; }
 
 inline St run(double fs, const CalmParams& p, St in, int block = 256, const St* sc = nullptr) {
     CalmEngine e; e.prepare(fs, block, 2); e.setParams(p);

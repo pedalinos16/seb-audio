@@ -52,6 +52,14 @@ echo "==> Unit tests"
 "$BUILD_DIR/Fix/Noise/fixnoise_tests"
 "$BUILD_DIR/Fix/Noise/fixnoise_state_tests_artefacts/Release/fixnoise_state_tests" || "$BUILD_DIR/Fix/Noise/fixnoise_state_tests_artefacts/fixnoise_state_tests"
 "$BUILD_DIR/Fix/Suite/fixsuite_state_tests_artefacts/Release/fixsuite_state_tests" || "$BUILD_DIR/Fix/Suite/fixsuite_state_tests_artefacts/fixsuite_state_tests"
+if [[ -d Align ]]; then
+  "$BUILD_DIR/Align/align_tests"
+  "$BUILD_DIR/Align/align_app_tests_artefacts/Release/align_app_tests" || "$BUILD_DIR/Align/align_app_tests_artefacts/align_app_tests"
+fi
+if [[ -d Reveal ]]; then
+  "$BUILD_DIR/Reveal/reveal_tests"
+  "$BUILD_DIR/Reveal/reveal_state_tests_artefacts/Release/reveal_state_tests" || "$BUILD_DIR/Reveal/reveal_state_tests_artefacts/reveal_state_tests"
+fi
 
 DEST="$HOME/Library/Audio/Plug-Ins/Components"
 mkdir -p "$DEST"
@@ -75,6 +83,8 @@ if [[ -d Fix/Crackle ]]; then PLUGINS+=("SebAudio_FixCrackle FxCr"); fi
 if [[ -d Fix/Clip ]]; then PLUGINS+=("SebAudio_FixClip FxCl"); fi
 if [[ -d Fix/Noise ]]; then PLUGINS+=("SebAudio_FixNoise FxNs"); fi
 if [[ -d Fix/Suite ]]; then PLUGINS+=("SebAudio_Fix FxSu"); fi
+if [[ -d Align ]]; then PLUGINS+=("SebAudio_Align Aln1"); fi   # ARA 2 AU (Logic: insert on guide and dub tracks)
+if [[ -d Reveal ]]; then PLUGINS+=("SebAudio_Reveal Rvl1"); fi
 
 for entry in "${PLUGINS[@]}"; do
   read -r NAME CODE <<< "$entry"
@@ -91,11 +101,17 @@ echo "==> Refresh AU cache"
 killall -9 AudioComponentRegistrar 2>/dev/null || true
 
 for entry in "${PLUGINS[@]}"; do
-  read -r NAME CODE <<< "$entry"
-  echo "==> auval $NAME ($CODE)"
-  if ! auval -v aufx "$CODE" SbAu; then
+  read -r NAME CODE MANU <<< "$entry"
+  MANU=${MANU:-SbAu}
+  echo "==> auval $NAME ($CODE $MANU)"
+  if ! auval -v aufx "$CODE" "$MANU"; then
     echo "ERROR: auval FAILED for $NAME" >&2
     exit 1
   fi
 done
+if [[ -d Align ]]; then   # Align standalone app (batch alignment of files)
+  APP=$(find "$BUILD_DIR" -name "SebAudio_Align.app" -type d -path "*Standalone*" | head -n 1)
+  if [[ -n "$APP" ]]; then rm -rf "$HOME/Applications/SebAudio_Align.app"; mkdir -p "$HOME/Applications"; cp -R "$APP" "$HOME/Applications/"
+    codesign --force --deep -s - "$HOME/Applications/SebAudio_Align.app"; echo "==> Installed $HOME/Applications/SebAudio_Align.app"; fi
+fi
 echo "==> OK: all plugins installed and validated: ${PLUGINS[*]}"

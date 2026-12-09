@@ -28,6 +28,9 @@ void CeilingProcessor::processT(juce::AudioBuffer<T>& buffer) {
     const int n = buffer.getNumSamples(), nch = juce::jmin(2, buffer.getNumChannels());
     engine.setParams(refs.read());
     wantedLatency.store(engine.latencySamples(), std::memory_order_relaxed);
+    if constexpr (std::is_same_v<T, float>)
+        if (assistActive.load(std::memory_order_relaxed))
+            peq::assist::pushInterleaved(assistFifo, buffer.getArrayOfReadPointers(), nch, n, assistScratch.getWritePointer(0), assistScratch.getNumSamples());
     engine.process(buffer.getArrayOfWritePointers(), nch, n);
 }
 void CeilingProcessor::processBlock(juce::AudioBuffer<float>& b, juce::MidiBuffer&) { processT(b); }

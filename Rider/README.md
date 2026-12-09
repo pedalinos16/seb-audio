@@ -1,4 +1,4 @@
-# Rider — automatic vocal leveler (AU / VST3)
+# Ride — automatic vocal leveler (AU / VST3)
 
 Part of **Seb Audio** (manufacturer "Seb Audio", code `SbAu`), plugin code `Rdr1`. Built, tested and auval-validated with the
 other plug-ins by the top-level `./build.sh`; release packages (AU + VST3) by `tools/release/package_macos.sh`.
@@ -9,7 +9,7 @@ other plug-ins by the top-level `./build.sh`; release packages (AU + VST3) by `t
 1. Insert on the vocal track. Optional: route the instrumental bus to the plugin's **side-chain** ("Music") input.
 2. **Vocal Sensitivity** first (vocal LED lights only on words, not on breaths / spill), then **Target**, then **Music
    Sensitivity**. **Range Min / Max** limit the fader. **Slow / Fast** sets detection and riding speed.
-3. **Write**: arm the track for automation write in Logic and play — the ride is recorded on the "Rider Fader" lane.
+3. **Write**: arm the track for automation write in Logic and play — the ride is recorded on the "Ride Fader" lane.
    **Read**: the fader follows that automation (edit it in Logic). **Off**: rides live without writing.
 4. Grab the big fader to override by hand; riding resumes on release (in Write mode your move is recorded).
 

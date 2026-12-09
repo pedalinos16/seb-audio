@@ -1,6 +1,7 @@
 #pragma once
 #include "AnalogPrototype.h"
 #include "SectionDesign.h"
+#include <algorithm>
 #include <array>
 #include <complex>
 

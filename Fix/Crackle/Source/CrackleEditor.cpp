@@ -11,7 +11,7 @@ CrackleEditor::CrackleEditor(CrackleProcessor& p)
     addAndMakeVisible(headerCtl); headerCtl.setPresets(p.presetBank, p);
     lnf.signature = kSignature; setLookAndFeel(&lnf);
     addAndMakeVisible(display);
-    addAndMakeVisible(amount); sAtt.push_back(std::make_unique<SA>(p.apvts, kp::kAmount, amount));
+    addAndMakeVisible(amount); sAtt.push_back(peq::ui::attachKnob(p.apvts, kp::kAmount, amount));
     amount.setColour(juce::Slider::rotarySliderFillColourId, kSignature);
     amount.setTooltip("How readily small events count as crackle. Raise it until the crackle is gone - check with the headphones that only crackle is removed.");
     if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(kp::kAmount))) amount.setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);

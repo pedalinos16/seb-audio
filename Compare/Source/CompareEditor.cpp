@@ -205,10 +205,22 @@ CompareEditor::CompareEditor(CompareProcessor& p) : AudioProcessorEditor(p), pro
     addAndMakeVisible(headerCtl); addAndMakeVisible(wave); addAndMakeVisible(analysis);
     wave.onAddClicked = [this] { addFiles(); };
     makeSegmented({ &mirrorB, &freeB }, kSignature); makeSegmented({ &peakModeB }, kSignature); makeSegmented({ &loudModeB }, kSignature);
-    settingsB.setTooltip("Settings");
+    settingsB.setTooltip("Settings: what the analysis display shows, its refresh and scale, meter modes, and Mirror as default");
     for (auto* b : { &mirrorB, &freeB }) { b->setRadioGroupId(5); b->setClickingTogglesState(true); addAndMakeVisible(b); }
     mirrorB.onClick = [this] { setP(cpp::kMirror, 1); }; freeB.onClick = [this] { setP(cpp::kMirror, 0); };
     mirrorB.setTooltip("Reference follows the DAW position (other versions of the same song)"); freeB.setTooltip("Click the waveform to navigate; drag to create loops");
+    alignB.setTooltip("Find where your original sits inside a reference that is another version of the same song (automatic or by hand)");
+    matchB.setTooltip("Match loudness so you compare tone, not level: to the original, to the quietest track, or all to -14 LUFS");
+    addB.setTooltip("Load reference files (up to 12; WAV, AIFF, FLAC, MP3, M4A). You can also drop files onto the waveform");
+    origB.setTooltip("Hear your original mix (left arrow key toggles)");
+    refB.setTooltip("Hear the selected reference track (left arrow key toggles)");
+    resetB.setTooltip("Clear the meters, peak holds and the analysis so they start measuring again");
+    compactB.setTooltip("Compact view: hide the waveform and analysis display, keep tabs, meters and switching");
+    mixB.setTooltip("Play original and reference together, to check a manual alignment by ear");
+    peakModeB.setTooltip("Peak meter (left): click to switch between sample peak and true peak (dBTP)");
+    loudModeB.setTooltip("Loudness meter (right): click to switch between integrated and short-term LUFS");
+    gain.setTooltip("Gain of what you hear (original or selected reference), -48 to +24 dB. Moving it by hand turns level match off");
+    manualAlign.setTooltip("Shift the reference against the original by hand, in samples");
     alignB.onClick = [this] { showAlignMenu(); }; matchB.onClick = [this] { showLevelMatchMenu(); };
     addB.onClick = [this] { addFiles(); };
     for (auto* b : { &origB, &refB }) { b->setRadioGroupId(6); b->setClickingTogglesState(true); addAndMakeVisible(b); }
@@ -224,7 +236,8 @@ CompareEditor::CompareEditor(CompareProcessor& p) : AudioProcessorEditor(p), pro
     for (juce::Component* b : { (juce::Component*) &alignB, (juce::Component*) &matchB, (juce::Component*) &addB, (juce::Component*) &resetB, (juce::Component*) &settingsB,
                                 (juce::Component*) &compactB, (juce::Component*) &peakModeB, (juce::Component*) &loudModeB }) addAndMakeVisible(b);
     addChildComponent(mixB);
-    gain.setRange(-48.0, 24.0, 0.1); gain.setTextValueSuffix(" dB"); gain.setDoubleClickReturnValue(true, 0.0); gain.setTextBoxStyle(juce::Slider::TextBoxRight, false, 62, 18);
+    gain.setRange(-48.0, 24.0, 0.1); gain.setTextValueSuffix(" dB"); gain.setTextBoxStyle(juce::Slider::TextBoxRight, false, 62, 18);
+    peq::ui::polishKnob(gain, nullptr, 0.0);
     gain.onDragStart = [] {};
     gain.onValueChange = [this] {
         const bool ref = getP(cpp::kListen) > 0.5f; const int s = int(getP(cpp::kSelected));
@@ -272,6 +285,7 @@ void CompareEditor::rebuildTabs() {
         Tab t; t.slot = s;
         t.b = std::make_unique<juce::TextButton>(s == kSendSlot ? juce::String("REFERENCE SEND") : (si.loading ? si.name + " (loading)" : si.name));
         t.b->setClickingTogglesState(false); t.b->setToggleState(s == sel, juce::dontSendNotification);
+        t.b->setTooltip(s == kSendSlot ? juce::String("Compare against the signal from CompareSend (before vs. after the plug-ins in between)") : juce::String("Select this reference track"));
         t.b->setColour(juce::TextButton::buttonOnColourId, kBlue);
         t.b->onClick = [this, s] {
             if (juce::ModifierKeys::currentModifiers.isAnyModifierKeyDown()) return;
@@ -279,7 +293,7 @@ void CompareEditor::rebuildTabs() {
         };
         if (s != kSendSlot) {
             t.b->addMouseListener(this, false);
-            t.x = std::make_unique<juce::TextButton>("x"); t.x->onClick = [this, s] { proc.removeSlot(s); };
+            t.x = std::make_unique<juce::TextButton>("x"); t.x->setTooltip("Remove this reference track"); t.x->onClick = [this, s] { proc.removeSlot(s); };
             addAndMakeVisible(*t.x);
         }
         addAndMakeVisible(*t.b);

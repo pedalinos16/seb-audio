@@ -1,5 +1,15 @@
-# Builds the Seb Audio bundle on a macOS runner: universal AU + VST3, installer .pkg, manual, zip.
-# Run it by hand (Actions tab -> "Release build" -> Run workflow) or push a tag like v2.0.0 (then a GitHub release is created).
+# Builds the Seb Audio bundle: universal AU + VST3 for macOS (Align: AU / ARA 2), installer .pkg, manual, zip.
+# Run it by hand (Actions tab -> "Release build" -> Run workflow) or push a tag like v2.2.0 (then a GitHub release is created).
+# A run without a tag only builds and validates.
+#
+# Split into jobs so that every plug-in really gets built within GitHub's limits (6 h per job, 5 macOS jobs at a time):
+#   macos-build    one job per group of plug-ins (matrix), each uploads its bundles; a failed group can be re-run alone
+#                  ("Re-run failed jobs") without building the others again
+#   macos-tests    unit tests on macOS (native arch only), in parallel to the builds
+#   macos-package  collects all bundles (fails if one is missing), signs, builds the .pkg / zip, auval + pluginval
+#   release        attaches the zip to the GitHub release (tag runs, or release_tag given)
+# Run it in the public repository (Actions minutes are free there); in a private repository macOS minutes count tenfold.
+#
 # Optional secrets for Developer-ID signing + notarization (otherwise ad-hoc signed):
 #   MACOS_CERT_P12 (base64 of a .p12 with "Developer ID Application" + "Developer ID Installer"), MACOS_CERT_PASSWORD,
 #   SIGN_APP, SIGN_PKG (certificate names), APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
@@ -8,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional: create / update a GitHub release with this tag (e.g. v2.0.0)'
+        description: 'Optional: create / update a GitHub release with this tag (e.g. v2.2.0)'
         required: false
         default: ''
   push:
@@ -16,13 +26,77 @@ on:
 permissions:
   contents: write
 jobs:
-  macos:
+  macos-build:
+    name: macOS build (${{ matrix.name }})
+    runs-on: macos-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false   # every group finishes; only failed groups need a re-run
+      matrix:
+        include:
+          - { name: eq-dynamics, targets: "PEQ Ess Calm Bands" }
+          - { name: mix-tools,   targets: "Ceiling Press Rider Compare CompareSend Hours" }
+          - { name: fix-modules, targets: "FixHum FixPlosive FixBreath FixClick FixCrackle FixClip FixNoise" }
+          - { name: fix-suite,   targets: "FixSuite" }
+          - { name: reveal-align, targets: "Reveal Align" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (universal arm64 + x86_64)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPEQ_BUILD_VST3=ON -DPEQ_BUILD_STANDALONE=OFF -DPEQ_BUILD_TESTS=OFF \
+                -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+      - name: Build ${{ matrix.targets }}
+        run: |
+          T=()
+          for t in ${{ matrix.targets }}; do
+            T+=(--target "${t}_AU")
+            [[ $t == Align ]] || T+=(--target "${t}_VST3")   # Align: ARA 2 as Audio Unit only on macOS
+          done
+          cmake --build build --config Release -j "$(sysctl -n hw.ncpu)" "${T[@]}"
+      - name: Collect bundles
+        run: |
+          mkdir -p bundles
+          find build -type d \( -name 'SebAudio_*.component' -o -name 'SebAudio_*.vst3' \) -path '*Release*' -prune \
+            -exec cp -R {} bundles/ \;
+          ls bundles
+          tar -cf bundles-${{ matrix.name }}.tar -C bundles .   # tar keeps permissions and symlinks
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-bundles-${{ matrix.name }}
+          path: bundles-${{ matrix.name }}.tar
+          retention-days: 7
+
+  macos-tests:
+    name: macOS unit tests
+    runs-on: macos-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run the tests (native arch)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPEQ_BUILD_STANDALONE=OFF -DPEQ_BUILD_TESTS=ON -DCMAKE_OSX_ARCHITECTURES=arm64
+          cmake --build build --config Release -j "$(sysctl -n hw.ncpu)"
+          cd build && ctest --output-on-failure --timeout 3600
+
+  macos-package:
+    name: macOS installer + validation
+    needs: macos-build
     runs-on: macos-latest
     timeout-minutes: 120
     env:
       HAS_CERT: ${{ secrets.MACOS_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mac-bundles-*
+          path: bundle-tars
+          merge-multiple: true
+      - name: Unpack bundles
+        run: |
+          mkdir -p prebuilt
+          for f in bundle-tars/*.tar; do tar -xf "$f" -C prebuilt; done
+          ls prebuilt
       - name: Import signing certificates
         if: env.HAS_CERT == 'true'
         env:
@@ -36,9 +110,9 @@ jobs:
           security import cert.p12 -k build.keychain -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productsign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
           rm cert.p12
-      - name: Build, test and package
+      - name: Package (fails if a plug-in is missing)
         env:
-          RUN_TESTS: ON
+          PREBUILT_DIR: prebuilt
           SIGN_APP: ${{ secrets.SIGN_APP }}
           SIGN_PKG: ${{ secrets.SIGN_PKG }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -52,7 +126,7 @@ jobs:
         run: |
           sudo installer -pkg dist/*.pkg -target /
           killall -9 AudioComponentRegistrar 2>/dev/null || true
-          for c in Peq1 Ess1 Clm1 Bnd1 Cei1 Prs1 Rdr1 Cmp1 CmpS Hrs1 FxHm FxPl FxBr FxCk FxCr FxCl FxNs FxSu; do auval -v aufx $c SbAu > auval_$c.txt || { tail -40 auval_$c.txt; exit 1; }; done
+          for c in Peq1 Ess1 Clm1 Bnd1 Cei1 Prs1 Rdr1 Cmp1 CmpS Hrs1 FxHm FxPl FxBr FxCk FxCr FxCl FxNs FxSu Rvl1 Aln1; do auval -v aufx $c SbAu > auval_$c.txt || { tail -40 auval_$c.txt; exit 1; }; done
       - name: pluginval (stability / parameter fuzzing, AU + VST3)
         continue-on-error: true
         run: |
@@ -60,8 +134,9 @@ jobs:
           unzip -q pluginval.zip
           PV=pluginval.app/Contents/MacOS/pluginval
           mkdir -p pluginval-logs; fail=0
-          for p in PEQ Ess Calm Bands Ceiling Press Rider Compare CompareSend Hours FixHum FixPlosive FixBreath FixClick FixCrackle FixClip FixNoise Fix; do
+          for p in PEQ Ess Calm Bands Ceiling Press Rider Compare CompareSend Hours FixHum FixPlosive FixBreath FixClick FixCrackle FixClip FixNoise Fix Reveal Align; do
             for f in "/Library/Audio/Plug-Ins/Components/SebAudio_$p.component" "/Library/Audio/Plug-Ins/VST3/SebAudio_$p.vst3"; do
+              [[ -e "$f" ]] || continue   # Align has no VST3 on macOS (ARA 2 as Audio Unit)
               n=$(basename "$f")
               if "$PV" --strictness-level 5 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate "$f" > "pluginval-logs/$n.txt" 2>&1; then
                 echo "PASS $n"; else echo "FAIL $n"; tail -30 "pluginval-logs/$n.txt"; fail=1; fi
@@ -71,18 +146,31 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pluginval-logs
+          name: pluginval-logs-macos
           path: pluginval-logs
       - uses: actions/upload-artifact@v4
         with:
           name: SebAudio-macOS
           path: dist/*.zip
-      - name: GitHub release
-        if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+
+  release:
+    name: GitHub release
+    needs: [macos-package, macos-tests]
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: SebAudio-*
+          path: dist
+          merge-multiple: true
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
+          ls -l dist
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/*.zip --clobber
           else

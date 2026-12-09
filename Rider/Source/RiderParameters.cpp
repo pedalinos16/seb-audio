@@ -13,7 +13,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout() {
     f(kRangeMax, "Range Max", NormalisableRange<float>(0.0f, 24.0f, 0.01f), 6.0f, num(1, "dB"));
     l.add(std::make_unique<AudioParameterChoice>(ParameterID { kAttack, 1 }, "Attack", StringArray { "Slow", "Fast" }, 0));
     l.add(std::make_unique<AudioParameterChoice>(ParameterID { kMode, 1 }, "Automation", StringArray { "Off", "Write", "Read" }, 0));
-    f(kFader, "Rider Fader", NormalisableRange<float>(-float(kFaderRangeDb), float(kFaderRangeDb), 0.01f), 0.0f, num(2, "dB"));
+    f(kFader, "Ride Fader", NormalisableRange<float>(-float(kFaderRangeDb), float(kFaderRangeDb), 0.01f), 0.0f, num(2, "dB"));
     f(kLookahead, "Lookahead", NormalisableRange<float>(0.0f, 50.0f, 0.1f), 0.0f, num(1, "ms"));
     f(kOut, "Output", NormalisableRange<float>(-24.0f, 24.0f, 0.01f), 0.0f, num(1, "dB"));
     l.add(std::make_unique<AudioParameterBool>(ParameterID { kUseMusic, 1 }, "Music Side Chain", true));

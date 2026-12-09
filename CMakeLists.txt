@@ -7,7 +7,18 @@ if(APPLE)
   endif()
 endif()
 
+if(WIN32)
+  # static C/C++ runtime: the plug-ins need no Visual C++ redistributable on the user's machine
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "MSVC runtime")
+endif()
+
 project(PEQ VERSION 0.2.0 LANGUAGES C CXX)
+
+if(MSVC)
+  # M_PI & co. from <cmath>, UTF-8 sources and string literals, large JUCE translation units
+  add_compile_definitions(_USE_MATH_DEFINES)
+  add_compile_options(/utf-8 /bigobj)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,6 +27,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(PEQ_BUILD_TESTS "Build unit tests" ON)
 option(PEQ_BUILD_PLUGIN "Build the plugin (needs GUI sources)" ON)
 option(PEQ_BUILD_VST3 "Also build VST3" OFF)
+option(PEQ_BUILD_STANDALONE "Also build standalone apps (development only; the installer ships AU + VST3)" ON)
 
 include(FetchContent)
 set(FETCHCONTENT_QUIET OFF)
@@ -55,7 +67,10 @@ endif()
 # Plugin
 # ---------------------------------------------------------------------------
 if(PEQ_BUILD_PLUGIN)
-set(PEQ_FORMATS Standalone)
+set(PEQ_FORMATS)
+if(PEQ_BUILD_STANDALONE)
+  list(APPEND PEQ_FORMATS Standalone)
+endif()
 if(APPLE)
   list(APPEND PEQ_FORMATS AU)
 endif()
@@ -69,8 +84,8 @@ juce_add_plugin(PEQ
   PLUGIN_CODE Peq1
   FORMATS ${PEQ_FORMATS}
   PRODUCT_NAME "SebAudio_PEQ"
-  PLUGIN_NAME "PEQ"
-  VERSION 2.0.0
+  PLUGIN_NAME "Equal"
+  VERSION 2.2.0
   BUNDLE_ID "com.sebaudio.peq"
   IS_SYNTH FALSE
   NEEDS_MIDI_INPUT FALSE
@@ -147,7 +162,7 @@ if(PEQ_BUILD_TESTS AND PEQ_BUILD_PLUGIN)
     Source/gui/PeqLookAndFeel.cpp)
   target_compile_definitions(peq_state_tests PRIVATE
     JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 PEQ_STATE_TESTS=1 JUCE_MODAL_LOOPS_PERMITTED=1
-    JucePlugin_Name="PEQ" JucePlugin_IsSynth=0 JucePlugin_WantsMidiInput=0
+    JucePlugin_Name="Equal" JucePlugin_IsSynth=0 JucePlugin_WantsMidiInput=0
     JucePlugin_ProducesMidiOutput=0 JucePlugin_IsMidiEffect=0)
   target_link_libraries(peq_state_tests PRIVATE peq_dsp Catch2::Catch2
     juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
@@ -155,9 +170,12 @@ if(PEQ_BUILD_TESTS AND PEQ_BUILD_PLUGIN)
   add_test(NAME state COMMAND peq_state_tests)
 endif()
 
+include(Source/assist/Assist.cmake)   # PEQ Mixing Assist (library, GUI panel, tests)
+
 # ---------------------------------------------------------------------------
 # Additional plugins in this repository
 # ---------------------------------------------------------------------------
+include(tools/calibration/RenderTool.cmake OPTIONAL)   # not in the public export
 add_subdirectory(Ess)
 add_subdirectory(Calm)
 add_subdirectory(Bands)
@@ -167,3 +185,13 @@ add_subdirectory(Rider)
 add_subdirectory(Compare)
 add_subdirectory(Hours)
 add_subdirectory(Fix)
+add_subdirectory(Align)
+add_subdirectory(Reveal)
+
+# calibration render tools (tools/calibration)
+if(COMMAND sa_add_render_tool)
+foreach(pl PEQ Ess Calm Bands Ceiling Press Rider)
+  string(TOLOWER ${pl} lo)
+  sa_add_render_tool(${lo}_cal_render ${pl})
+endforeach()
+endif()

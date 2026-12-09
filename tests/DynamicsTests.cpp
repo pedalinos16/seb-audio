@@ -63,13 +63,13 @@ TEST_CASE("Below threshold: dynamic band equals static band", "[dyn]") {
 
 TEST_CASE("Above threshold: band level is held at threshold until range is used", "[dyn]") {
     for (double fs : {44100.0, 48000.0, 96000.0}) {
-        // -6 dBFS sine, threshold -20: overshoot 14 dB
+        // -6 dBFS sine, threshold -20: overshoot 14 dB + the calibrated detector offset (kDynDetectorOffsetDb)
         const double a1 = runSine(fs, dynBell(1000, 1, -24, -20), 1000, 0.5);
         const double a2 = runSine(fs, dynBell(1000, 1, -12, -20), 1000, 0.5);
         const double a3 = runSine(fs, dynBell(1000, 1, +6, -20), 1000, 0.5);
-        std::printf("fs %g: out %.2f / %.2f / %.2f dB (expect -14 / -12 / +6 rel.)\n", fs,
+        std::printf("fs %g: out %.2f / %.2f / %.2f dB (expect -15.8 / -12 / +6 rel.)\n", fs,
                     20 * std::log10(a1 / 0.5), 20 * std::log10(a2 / 0.5), 20 * std::log10(a3 / 0.5));
-        CHECK(20 * std::log10(a1 / 0.5) == Catch::Approx(-14.0).margin(0.5));
+        CHECK(20 * std::log10(a1 / 0.5) == Catch::Approx(-14.0 - kDynDetectorOffsetDb).margin(0.5));
         CHECK(20 * std::log10(a2 / 0.5) == Catch::Approx(-12.0).margin(0.3));
         CHECK(20 * std::log10(a3 / 0.5) == Catch::Approx(6.0).margin(0.3));
     }

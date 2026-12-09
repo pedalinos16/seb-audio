@@ -105,17 +105,26 @@ RiderEditor::RiderEditor(RiderProcessor& p) : AudioProcessorEditor(p), proc(p), 
     lnf.signature = kSignature;
     setLookAndFeel(&lnf);
     addAndMakeVisible(headerCtl); headerCtl.setPresets(p.presetBank, p); addAndMakeVisible(fader); addAndMakeVisible(display);
-    styleCaption(modeL, "MODE", 10.5f); styleCaption(speedL, "SPEED", 10.5f); styleCaption(faderL, "RIDER FADER", 10.5f);
+    styleCaption(modeL, "MODE", 10.5f); styleCaption(speedL, "SPEED", 10.5f); styleCaption(faderL, "RIDE FADER", 10.5f);
     for (auto* l : { &modeL, &speedL, &faderL }) addAndMakeVisible(l);
     const std::tuple<juce::String, const char*, juce::uint32> ks[] = {
         { rp::kTarget, "TARGET", 0xffffd25e }, { rp::kVocalSens, "VOCAL SENS", 0xff7ee081 }, { rp::kMusicSens, "MUSIC SENS", 0xff8a96a8 },
         { rp::kRangeMin, "RANGE MIN", 0xffffb44d }, { rp::kRangeMax, "RANGE MAX", 0xffffb44d }, { rp::kLookahead, "LOOKAHEAD", 0xffb48cff }, { rp::kOut, "OUTPUT", 0xff4fe0d0 } };
+    const char* const knobTips[] = {
+        "Level the vocal is ridden to (K-weighted, -42 to 0 dB). Set it after VOCAL SENS so the vocal sits right in the mix.",
+        "Vocal detector: set it first so the vocal LED lights only on words, not on breaths or spill. Higher values detect quieter parts.",
+        "How much the target follows the music on the side-chain input: -12 dB = not at all, +12 dB = fully. Needs MUSIC SIDE CHAIN.",
+        "Lowest fader position: Ride never turns the vocal down by more than this (0 to -24 dB).",
+        "Highest fader position: Ride never turns the vocal up by more than this (0 to +24 dB).",
+        "Lets the ride start before a phrase (0-50 ms). Adds the same latency.",
+        "Output level after the ride (-24 to +24 dB)." };
     for (auto& [id, nm, col] : ks) {
         LabeledKnob lk; lk.knob = std::make_unique<rider::ui::Knob>(); lk.label = std::make_unique<juce::Label>();
         styleCaption(*lk.label, nm, 10.0f); lk.label->setMinimumHorizontalScale(0.7f);
         lk.knob->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id))) lk.knob->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
-        sAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.apvts, id, *lk.knob));
+        lk.knob->setTooltip(knobTips[knobs.size()]);
+        sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *lk.knob));
         addAndMakeVisible(*lk.knob); addAndMakeVisible(*lk.label); knobs.push_back(std::move(lk));
     }
     knobs[0].knob->getProperties().set("hero", true); knobs[0].knob->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 80, 18);
@@ -124,8 +133,12 @@ RiderEditor::RiderEditor(RiderProcessor& p) : AudioProcessorEditor(p), proc(p), 
     for (auto [b, v] : { std::pair { &offB, 0 }, std::pair { &writeB, 1 }, std::pair { &readB, 2 } }) {
         b->setRadioGroupId(10); b->setClickingTogglesState(true); b->onClick = [this, v] { setChoice(rp::kMode, v); }; addAndMakeVisible(b);
     }
-    writeB.setTooltip("Write: arm the track for automation write in the host; the ride is recorded on the 'Rider Fader' lane");
-    readB.setTooltip("Read: the rider fader follows the host automation (edit it there)");
+    writeB.setTooltip("Write: arm the track for automation write in the host; the ride is recorded on the 'Ride Fader' lane");
+    readB.setTooltip("Read: the Ride fader follows the host automation (edit it there)");
+    offB.setTooltip("Off: rides live, without writing or reading automation");
+    slowB.setTooltip("Slow: 300 ms detector and gentle, smooth riding (default)");
+    fastB.setTooltip("Fast: 80 ms detector and quicker riding that follows fast level changes");
+    fader.setTooltip("Ride fader: shows the ride. Drag to override by hand; riding resumes on release (recorded in Write mode). Double-click: 0 dB.");
     for (auto [b, v] : { std::pair { &slowB, 0 }, std::pair { &fastB, 1 } }) { b->setRadioGroupId(11); b->setClickingTogglesState(true); b->onClick = [this, v] { setChoice(rp::kAttack, v); }; addAndMakeVisible(b); }
     musicB.setClickingTogglesState(true); bAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.apvts, rp::kUseMusic, musicB)); addAndMakeVisible(musicB);
     musicB.setTooltip("Adapt the target to the music on the side-chain input (route the instrumental bus there)");
@@ -154,7 +167,7 @@ bool RiderEditor::keyPressed(const juce::KeyPress& k) {
 }
 void RiderEditor::paint(juce::Graphics& g) {
     drawPluginBackground(g, getLocalBounds());
-    drawHeader(g, header, "Rider", kSignature);
+    drawHeader(g, header, "Ride", kSignature);
     drawPanel(g, faderPanel.toFloat()); drawPanel(g, knobArea.toFloat());
     juce::DropShadow(juce::Colours::black.withAlpha(0.5f), 12, { 0, 3 }).drawForRectangle(g, display.getBounds());
     drawStatusBar(g, status);

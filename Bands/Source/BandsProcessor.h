@@ -4,6 +4,7 @@
 #include "BandsParameters.h"
 #include "dsp/BandsEngine.h"
 #include "AnalyzerFifo.h"
+#include "assist/DynAssistTap.h"
 
 class BandsProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -33,11 +34,14 @@ public:
     std::atomic<double> currentRate { 48000.0 };
     peq::AnalyzerFifo preFifo, postFifo;
     std::atomic<bool> analyzerActive { true };
+    // Mixing Assist "learn" pass: while set, the input (before the bands, interleaved L / R) is also pushed to assistFifo
+    peq::AnalyzerFifo assistFifo;
+    std::atomic<bool> assistActive { false };
 private:
     template <typename T> void processT(juce::AudioBuffer<T>&);
     void timerCallback() override;
     void pushAnalyzer(peq::AnalyzerFifo&, const float* const* ch, int nch, int n) noexcept;
-    juce::AudioBuffer<float> monoScratch { 1, 8192 };
+    juce::AudioBuffer<float> monoScratch { 1, 8192 }, assistScratch { 1, 8192 };
     bands::params::Refs refs;
     std::atomic<int> wantedLatency { 0 };
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(BandsProcessor)

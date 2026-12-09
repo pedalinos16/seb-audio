@@ -90,7 +90,7 @@ void CeilingEngine::prepare(double sampleRate, int, int numChannels) {
 void CeilingEngine::reset() noexcept {
     for (int c = 0; c < kMaxCh; ++c) {
         os[c].reset(); tpDet[c].reset(); tpOut[c].reset(); aDelay[c].reset(); sDelay[c].reset(); dryDelay[c].reset(); rawDelay[c].reset();
-        slow[c] = fast[c] = 0; shFast[c] = shSlow[c] = shG[c] = sus[c] = 0; dcState[c] = dcPrevIn[c] = 0;
+        slow[c] = fast[c] = 0; fastHold[c] = 0; shFast[c] = shSlow[c] = shG[c] = sus[c] = 0; dcState[c] = dcPrevIn[c] = 0;
         for (auto& e : ditherErr[c]) e = 0;
     }
     activity = 0; layValid = false;
@@ -213,12 +213,15 @@ void CeilingEngine::chunk(T* const* io, int numCh, int n) noexcept {
         activity += actC * ((tmin < -1.0 ? 1.0 : 0.0) - activity);
         const double aRel = 1.0 / (1.0 + cur.releaseMs * st.releaseScale * (1.0 + st.releaseAdapt * activity) * 1e-3 * R);
         const double aTr = 1.0 / (1.0 + st.transientMs * (1.0 + st.transientAdapt * activity) * 1e-3 * R);
+        const int holdN = int(std::lround(st.holdMs * 1e-3 * R));
         for (int c = 0; c < chs; ++c) {
             const double tT = t[c] + lT * (tmin - t[c]), tR = t[c] + lR * (tmin - t[c]);
             const double target = tR * st.slowShare;
             slow[c] += (target < slow[c] ? aAtt : aRel) * (target - slow[c]);
             const double need = std::min(0.0, tT - slow[c]);
-            if (need < fast[c]) fast[c] = need; else fast[c] += aTr * (need - fast[c]);
+            if (need <= fast[c] + 0.1) { fast[c] = std::min(fast[c], need); fastHold[c] = holdN; }   // a peak within 0.1 dB refreshes the hold
+            else if (fastHold[c] > 0) --fastHold[c];
+            else fast[c] += aTr * (need - fast[c]);
             const double e = std::min(tT, slow[c] + fast[c]);
             const double g = wall[c].push(e < 0 ? dbToLin(e) : 1.0);
             gMin = std::min(gMin, g);

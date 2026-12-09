@@ -1,5 +1,6 @@
 #include "dsp/CeilingEngine.h"
 #include "dsp/FFT.h"
+#include <algorithm>
 #include <catch2/catch_test_macros.hpp>
 #include <cmath>
 #include <complex>
@@ -137,7 +138,7 @@ TEST_CASE("L6 latency is exact for every oversampling / lookahead / true-peak se
 
 TEST_CASE("L4 two stages: short transients recover fast, sustained overload uses the slow stage", "[stages]") {
     const double fs = 48000; const int n = int(fs * 2);
-    CeilingParams p; p.ceilingDb = 0; p.gainDb = 6; p.style = 5; p.releaseMs = 300; p.attackMs = 10;
+    CeilingParams p; p.ceilingDb = 0; p.gainDb = 6; p.style = 5;   // default (calibrated) attack / release
     // isolated 2 ms click at +6 dB over a quiet bed: gain should be back within ~1 dB after 30 ms
     std::vector<double> x(static_cast<size_t>(n)); const auto bed = sine(fs, 200, 0.05, n);
     for (int i = 0; i < n; ++i) x[size_t(i)] = bed[size_t(i)] + (i >= n / 2 && i < n / 2 + 96 ? 1.0 : 0.0);

@@ -70,7 +70,8 @@ private:
         origB { "ORIGINAL" }, refB { "REFERENCE" }, resetB { "RESET" }, compactB { "COMPACT" }, mixB { "MIX" },
         peakModeB { "PEAK" }, loudModeB { "INTEGRATED LUFS" };
     peq::ui::IconButton settingsB { "Settings", peq::ui::Icon::Gear };
-    juce::Slider gain { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight }, manualAlign { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    peq::ui::ValueSlider gain { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::Slider manualAlign { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     struct Tab { std::unique_ptr<juce::TextButton> b, x; int slot; };
     std::vector<Tab> tabs;
     std::unique_ptr<juce::FileChooser> chooser;

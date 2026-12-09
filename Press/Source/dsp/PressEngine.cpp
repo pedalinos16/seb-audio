@@ -13,23 +13,37 @@ inline double kneeFn(double x, double W) {   // soft-knee "amount over threshold
     return std::max(0.0, x);
 }
 const StyleTuning& styleOf(const PressParams& p) { return kStyles[std::clamp(p.style, 0, kNumStyles - 1)]; }
-// feed-forward computer
+// feed-forward computer (static curve per style: detector offset, effective ratio, level-dependent ratio)
+inline double effRatio(const PressParams& p, const StyleTuning& st) noexcept {
+    const double R = p.ratio >= 99.9 ? 1e9 : std::max(1.0, p.ratio);
+    return R >= 1e8 ? R : 1.0 + 3.0 * std::pow((R - 1.0) / 3.0, kRatioExp) * st.ratioMul;
+}
 double ffGain(const PressParams& p, const StyleTuning& st, double L) noexcept {
     const double W = std::max(p.kneeDb, st.kneeMinDb), T = p.thresholdDb, Rg = std::max(0.0, p.rangeDb);
     const double R = p.ratio >= 99.9 ? 1e9 : std::max(1.0, p.ratio);
-    if (st.upward) return std::min(Rg, (1.0 - 1.0 / R) * kneeFn(T - L, W));
-    return std::max(-Rg, -(1.0 - 1.0 / R) * kneeFn(L - T, W));
+    if (st.upward) return std::min(Rg, (1.0 - 1.0 / R) * kneeFn(T - std::max(L, kUpwardFloorDb), W));
+    const double o = L - st.detOffsetDb - T;
+    return std::max(-Rg, -(1.0 - 1.0 / effRatio(p, st)) * kneeFn(o, W) * (1.0 + st.variMu * std::max(0.0, o) / 10.0));
 }
 // feedback computer: on the output level, slope (R - 1)
 double fbGain(const PressParams& p, const StyleTuning& st, double Lout) noexcept {
     const double W = std::max(p.kneeDb, st.kneeMinDb), T = p.thresholdDb, Rg = std::max(0.0, p.rangeDb);
-    const double R = std::min(p.ratio >= 99.9 ? 1e9 : std::max(1.0, p.ratio), 50.0);
-    return std::max(-Rg, -(R - 1.0) * kneeFn(Lout - T, W));
+    const double R = std::min(effRatio(p, st), 50.0), o = Lout - st.detOffsetDb - T;
+    return std::max(-Rg, -(R - 1.0) * kneeFn(o, W) * (1.0 + st.variMu * std::max(0.0, o) / 10.0));
 }
 }
 
-double staticGain(const PressParams& p, double L) noexcept {
+// styles that lock Ratio / Knee (StyleTuning::fixedRatio) ignore the user's values
+PressParams withStyleLocks(const PressParams& p) noexcept {
+    PressParams q = p;
     const auto& st = styleOf(p);
+    if (st.fixedRatio > 0) { q.ratio = st.fixedRatio; q.kneeDb = 0.0; }
+    return q;
+}
+double staticGain(const PressParams& pIn, double L) noexcept {
+    const PressParams p = withStyleLocks(pIn);
+    const auto& st = styleOf(p);
+    if (st.upward) return ffGain(p, st, L) + kUpwardOutDb;   // upward styles: includes the fixed output offset
     if (!st.feedback) return ffGain(p, st, L);
     // equilibrium g = fbGain(L + g): g in [-range, 0], fbGain(L + g) - g is decreasing in g -> bisection
     double lo = -std::max(0.0, p.rangeDb) - 1e-9, hi = 0.0;
@@ -156,24 +170,27 @@ void PressEngine::processT(T* const* io, int numCh, int n, const T* const* sc, i
     }
 }
 
+double PressEngine::curve(double u) const noexcept {
+    const auto& ct = kCharacters[int(cur.character)];
+    if (cur.character == Character::Tube) {   // (1 - e^{-k u}) / k, -> u for k -> 0
+        const double k = u >= 0 ? ct.curvePos : -ct.curveNeg;
+        return std::abs(k) < 1e-9 ? u : -std::expm1(-k * u) / k;
+    }
+    if (cur.character == Character::Diode) { const double h = ct.hardness; return (u + ct.bias * u * u) / std::pow(1.0 + std::pow(std::abs(u), h), 1.0 / h); }
+    const double h = ct.hardness, b = ct.bias, tb = std::tanh(h * b);
+    return (std::tanh(h * (u + b)) - tb) / (h * (1.0 - tb * tb));
+}
+
 double PressEngine::saturate(double x, int c) noexcept {
     const auto& ct = kCharacters[int(cur.character)];
-    const double d = dbToLin(std::clamp(cur.driveDb, 0.0, 24.0));
+    const double d = dbToLin(std::clamp(cur.driveDb, 0.0, 24.0) * ct.driveScale);
     const double R = fs * (1 << activeOs);
     double u = d * x;
     if (ct.preEmphDb > 0) {   // one-pole high shelf pre-emphasis
         const double a = 1.0 - std::exp(-2.0 * kPi * ct.preEmphHz / R);
         emphS[c] += a * (u - emphS[c]); u = emphS[c] + dbToLin(ct.preEmphDb) * (u - emphS[c]);
     }
-    double y;
-    if (cur.character == Character::Tube) {
-        y = u >= 0 ? (1.0 - std::exp(-ct.curvePos * u)) / ct.curvePos : -(1.0 - std::exp(ct.curveNeg * u)) / ct.curveNeg;
-    } else if (cur.character == Character::Diode) {
-        const double h = ct.hardness; y = (u + ct.bias * u * u) / std::pow(1.0 + std::pow(std::abs(u), h), 1.0 / h);
-    } else {
-        const double h = ct.hardness, b = ct.bias, tb = std::tanh(h * b);
-        y = (std::tanh(h * (u + b)) - tb) / (h * (1.0 - tb * tb));
-    }
+    double y = curve(u);
     if (ct.preEmphDb > 0) {   // partial de-emphasis (net HF lift = pre + de)
         const double a = 1.0 - std::exp(-2.0 * kPi * ct.preEmphHz / R);
         deemphS[c] += a * (y - deemphS[c]); y = deemphS[c] + dbToLin(ct.deEmphDb - ct.preEmphDb) * (y - deemphS[c]);
@@ -185,7 +202,7 @@ double PressEngine::saturate(double x, int c) noexcept {
 
 template <typename T>
 void PressEngine::chunk(T* const* io, int numCh, int n, const T* const* sc, int scCh) noexcept {
-    cur = pending;
+    cur = withStyleLocks(pending);
     const auto& st = styleOf(cur);
     const bool stereo = numCh >= 2 && nch >= 2;
     const double sC = 1.0 - std::exp(-1.0 / (kParamSmoothMs * 1e-3 * fs));
@@ -210,6 +227,11 @@ void PressEngine::chunk(T* const* io, int numCh, int n, const T* const* sc, int 
         else { dL[i] = double(io[0][i]); dR[i] = stereo ? double(io[1][i]) : dL[i]; }
     }
     if (scEq.active()) scEq.process(dL, dR, n, stereo);
+    // character in front of the compressor: the detector hears the saturated signal (static curve, no emphasis / DC)
+    if (cur.character != Character::Off && !cur.charPost && !scOn && kCharDetect) {
+        const double dr = dbToLin(std::clamp(cur.driveDb, 0.0, 24.0) * kCharacters[int(cur.character)].driveScale);
+        for (int i = 0; i < n; ++i) { dL[i] = curve(dr * dL[i]) / dr; dR[i] = curve(dr * dR[i]) / dr; }
+    }
 
     // 2) gain computer + ballistics per detection channel, mapped onto the audio channels (L/R or M/S domain)
     const auto sm = stereo ? cur.stereo : StereoMode::Stereo;
@@ -218,8 +240,12 @@ void PressEngine::chunk(T* const* io, int numCh, int n, const T* const* sc, int 
     const double rmsC = 1.0 - std::exp(-1.0 / (st.rmsMs * 1e-3 * fs)), pkD = std::exp(-1.0 / (st.peakDecayMs * 1e-3 * fs));
     const double slowC = 1.0 - std::exp(-1.0 / (0.05 * fs)), slowD = std::exp(-1.0 / (0.25 * fs)), crestC = 1.0 / (1.0 + 0.2 * fs);
     const double actC = 1.0 / (1.0 + st.activityMs * 1e-3 * fs);
-    const int holdN = int(std::lround(std::clamp(cur.holdMs, 0.0, 500.0) * 1e-3 * fs));
-    const double makeup = cur.makeupDb + (cur.autoGain ? -kAutoGainFraction * staticGain(cur, 0.0) : 0.0);
+    const double holdEff = cur.holdMs > 0 ? kHoldScale * 50.0 * std::pow(cur.holdMs / 50.0, kHoldExp) : 0.0;
+    const int holdN = int(std::lround(std::clamp(holdEff, 0.0, 1000.0) * 1e-3 * fs));
+    const double atkMs = 10.0 * std::pow(std::max(cur.attackMs, 0.0) / 10.0, kAttackExp);
+    const double relExp = kStyleReleaseExp[std::clamp(cur.style, 0, kNumStyles - 1)] > 0 ? kStyleReleaseExp[std::clamp(cur.style, 0, kNumStyles - 1)] : kReleaseExp;
+    const double relMs = 150.0 * std::pow(std::max(cur.releaseMs, 1.0) / 150.0, relExp);
+    const double makeup = cur.makeupDb + (st.upward ? kUpwardOutDb : 0.0) + (cur.autoGain ? -kAutoGainFraction * staticGain(cur, 0.0) : 0.0);
     const double grDisplayMax = 0.0; (void)grDisplayMax;
     double grMin[2] = {0, 0}, scPk = 0, inPk = 0;
     for (int i = 0; i < n; ++i) {
@@ -250,13 +276,13 @@ void PressEngine::chunk(T* const* io, int numCh, int n, const T* const* sc, int 
         for (int c = 0; c < nDet; ++c) {
             auto& D = det[c];
             if (t[c] < D.g) {   // attack: gain moving down
-                const double atk = cur.attackMs * st.attackScale / (1.0 + st.optoAttack * (D.g - t[c]) / 6.0);
+                const double atk = atkMs * st.attackScale / (1.0 + st.optoAttack * (D.g - t[c]) / 6.0);
                 D.g += (atk <= 0 ? 1.0 : 1.0 / (1.0 + atk * 1e-3 * fs)) * (t[c] - D.g);
                 D.hold = holdN;
             } else if (D.hold > 0) {
                 --D.hold;
             } else {            // release: program dependent
-                double rel = cur.releaseMs * st.releaseScale * (1.0 + st.optoDepth * std::abs(D.g) / 10.0);
+                double rel = relMs * st.releaseScale * (1.0 + st.optoDepth * std::abs(D.g) / 10.0);
                 if (cur.autoRelease) {
                     const double u = std::clamp((D.crest - kAutoCrestLo) / (kAutoCrestHi - kAutoCrestLo), 0.0, 1.0);   // crest 0 dB = sine
                     rel *= kAutoSlow + u * (kAutoFast - kAutoSlow);
@@ -267,6 +293,11 @@ void PressEngine::chunk(T* const* io, int numCh, int n, const T* const* sc, int 
             }
             D.activity += actC * ((std::abs(D.g) > 1.0 ? 1.0 : 0.0) - D.activity);
             gD[c] = D.g;
+            if (st.dualWeight > 0) {   // parallel slow branch: holds a floor under the fast release
+                const double tc = t[c] < D.gs ? st.dualAtkMs : st.dualRelMs * relMs / 150.0;
+                D.gs += (1.0 / (1.0 + std::max(tc, 0.1) * 1e-3 * fs)) * (t[c] - D.gs);
+                gD[c] = std::min(D.g, st.dualWeight * D.gs);
+            }
         }
         if (nDet == 1) gD[1] = 0;
         // TTM: per band downward + upward compression (detector split by the same LR4 crossovers)
@@ -293,7 +324,7 @@ void PressEngine::chunk(T* const* io, int numCh, int n, const T* const* sc, int 
             for (int c = 0; c < nDet; ++c)
                 for (int b = 0; b < 3; ++b) {
                     double& gb = ttm[c].g[b];
-                    const double atk = cur.attackMs * st.attackScale * bandScale[b], rel = cur.releaseMs * st.releaseScale * bandScale[b];
+                    const double atk = atkMs * st.attackScale * bandScale[b], rel = relMs * st.releaseScale * bandScale[b];
                     gb += (tb[c][b] < gb ? (atk <= 0 ? 1.0 : 1.0 / (1.0 + atk * 1e-3 * fs)) : 1.0 / (1.0 + rel * 1e-3 * fs)) * (tb[c][b] - gb);
                 }
             gD[0] = std::min({ttm[0].g[0], ttm[0].g[1], ttm[0].g[2]}); gD[1] = nDet == 2 ? std::min({ttm[1].g[0], ttm[1].g[1], ttm[1].g[2]}) : 0.0;

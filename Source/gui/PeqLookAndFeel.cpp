@@ -1,4 +1,5 @@
 #include "PeqLookAndFeel.h"
+#include <typeinfo>
 
 namespace peq::ui {
 juce::Colour colours::band(int i) {
@@ -119,6 +120,10 @@ void drawIcon(juce::Graphics& g, Icon icon, juce::Rectangle<float> r, juce::Colo
         for (int k = 0; k < 8; ++k) { const float a = k * juce::MathConstants<float>::pi / 4; p.startNewSubPath(x + s / 2 + std::cos(a) * s * 0.3f, y + s / 2 + std::sin(a) * s * 0.3f);
             p.lineTo(x + s / 2 + std::cos(a) * s * 0.46f, y + s / 2 + std::sin(a) * s * 0.46f); }
         g.strokePath(p, juce::PathStrokeType(2.2f)); break;
+    case Icon::Help:
+        g.drawEllipse(r.reduced(s * 0.06f), 1.6f);
+        g.setFont(juce::FontOptions(s * 0.62f, juce::Font::bold));
+        g.drawText("?", r.translated(0, s * 0.02f), juce::Justification::centred); break;
     }
 }
 
@@ -128,6 +133,97 @@ void IconButton::paintButton(juce::Graphics& g, bool over, bool down) {
     else if (over) { g.setColour(juce::Colours::white.withAlpha(0.06f)); g.fillRoundedRectangle(r, 5); }
     const auto c = !isEnabled() ? colours::gridText.withAlpha(0.4f) : getToggleState() ? onColour : (over || down ? colours::curve : colours::gridText.brighter(0.3f));
     drawIcon(g, icon, r.reduced(3), c);
+}
+
+// ---------------------------------------------------------------- hover help
+namespace help {
+static std::unique_ptr<juce::PropertiesFile> openSettings() {
+    juce::PropertiesFile::Options o;
+    o.applicationName = "Settings"; o.folderName = "Seb Audio"; o.filenameSuffix = ".settings";
+    o.osxLibrarySubFolder = "Application Support"; o.storageFormat = juce::PropertiesFile::storeAsXML;
+    return std::make_unique<juce::PropertiesFile>(o);
+}
+static int& cached() { static int v = -1; return v; }   // message thread only
+bool enabled() {
+    if (cached() < 0) cached() = openSettings()->getBoolValue("showHelp", true) ? 1 : 0;
+    return cached() == 1;
+}
+void setEnabled(bool on) {
+    cached() = on ? 1 : 0;
+    auto f = openSettings(); f->setValue("showHelp", on); f->saveIfNeeded();
+}
+} // namespace help
+
+juce::String HelpTooltipWindow::getTipFor(juce::Component& c) {
+    if (!help::enabled()) return {};
+    auto tip = juce::TooltipWindow::getTipFor(c);
+    // the shared knob line, also for knobs without their own text (the text box of a slider counts as the slider)
+    juce::Component* k = &c;
+    if (dynamic_cast<juce::Slider*>(k) == nullptr && k->getParentComponent() != nullptr) k = k->getParentComponent();
+    if (auto* sl = dynamic_cast<juce::Slider*>(k); sl != nullptr && bool(sl->getProperties()["saKnob"])) {
+        if (tip.isEmpty()) tip = sl->getProperties()["saName"].toString();
+        tip << (tip.isEmpty() ? "" : "\n") << (sl->getTextBoxPosition() == juce::Slider::NoTextBox ? "Double-click or Alt+click: default  |  Shift+drag: fine"
+                                                                                                   : "Double-click: type a value  |  Alt+click: default  |  Shift+drag: fine");
+    }
+    return tip;
+}
+
+namespace {
+// velocity mode while Shift is held = fine adjustment (JUCE switches modes per drag event)
+constexpr double kFineSensitivity = 0.12;
+// double-click opens the value editor also on plain juce::Sliders (the plug-ins' Knob classes do it themselves;
+// a second showTextBox() on an open editor does nothing)
+struct TypeOnDoubleClick : juce::MouseListener {
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (auto* s = dynamic_cast<juce::Slider*>(e.eventComponent); s != nullptr && s->isEnabled() && s->isTextBoxEditable()
+            && s->getTextBoxPosition() != juce::Slider::NoTextBox) s->showTextBox();
+    }
+};
+TypeOnDoubleClick& typer() { static TypeOnDoubleClick t; return t; }
+}
+
+void polishKnob(juce::Slider& s, const juce::RangedAudioParameter* p, double def) {
+    if (p != nullptr) { def = double(p->convertFrom0to1(p->getDefaultValue())); s.getProperties().set("saName", p->getName(64)); }
+    // Alt+click = default (the reset value must be on for it); sliders without a value box cannot be typed into, there
+    // double-click resets too. A plain juce::Slider with a value box would reset on double-click instead of typing: reset
+    // off there (subclasses - the Knob classes, ValueSlider - type on double-click themselves).
+    const bool plainWithBox = typeid(s) == typeid(juce::Slider) && s.getTextBoxPosition() != juce::Slider::NoTextBox;
+    s.setDoubleClickReturnValue(!plainWithBox, def, juce::ModifierKeys::altModifier);
+    if (!bool(s.getProperties()["saTyper"])) { s.addMouseListener(&typer(), false); s.getProperties().set("saTyper", true); }
+    s.setVelocityModeParameters(kFineSensitivity, 1, 0.0, true, juce::ModifierKeys::shiftModifier);
+    s.setScrollWheelEnabled(true);
+    s.getProperties().set("saKnob", true);
+}
+
+std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachKnob(juce::AudioProcessorValueTreeState& st, const juce::String& id, juce::Slider& s) {
+    auto a = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(st, id, s);
+    polishKnob(s, dynamic_cast<juce::RangedAudioParameter*>(st.getParameter(id)));
+    return a;
+}
+
+static juce::TextLayout tooltipLayout(const juce::String& text) {
+    juce::AttributedString s;
+    s.setJustification(juce::Justification::topLeft);
+    s.append(text, juce::FontOptions(12.0f), colours::curve);
+    juce::TextLayout tl; tl.createLayoutWithBalancedLineLengths(s, 280.0f);
+    return tl;
+}
+
+juce::Rectangle<int> PeqLookAndFeel::getTooltipBounds(const juce::String& text, juce::Point<int> pos, juce::Rectangle<int> parent) {
+    const auto tl = tooltipLayout(text);
+    const int w = int(std::ceil(tl.getWidth())) + 20, h = int(std::ceil(tl.getHeight())) + 14;
+    // beside and below the pointer, so the control under the mouse stays visible; flip at the edges
+    int x = pos.x + 16, y = pos.y + 22;
+    if (x + w > parent.getRight()) x = pos.x - 12 - w;
+    if (y + h > parent.getBottom()) y = pos.y - 14 - h;
+    return juce::Rectangle<int>(x, y, w, h).constrainedWithin(parent);
+}
+
+void PeqLookAndFeel::drawTooltip(juce::Graphics& g, const juce::String& text, int w, int h) {
+    const auto r = juce::Rectangle<float>(0, 0, float(w), float(h));
+    g.setColour(juce::Colour(0xf0181b21)); g.fillRoundedRectangle(r, 6.0f);
+    g.setColour(signature.withAlpha(0.55f)); g.drawRoundedRectangle(r.reduced(0.5f), 6.0f, 1.0f);
+    tooltipLayout(text).draw(g, r.reduced(10.0f, 7.0f));
 }
 
 PeqLookAndFeel::PeqLookAndFeel() {
@@ -273,7 +369,16 @@ void makeSegmented(std::initializer_list<juce::TextButton*> bs, juce::Colour on)
 HeaderControls::HeaderControls(juce::AudioProcessorValueTreeState& s, juce::UndoManager& u, juce::ValueTree uiState, const juce::String& bypassId, juce::Colour sig, bool ab)
     : st(s), um(u), ui(uiState), withAB(ab) {
     undoB.onClick = [this] { um.undo(); }; redoB.onClick = [this] { um.redo(); };
-    undoB.setTooltip("Undo"); redoB.setTooltip("Redo");
+   #if JUCE_MAC
+    undoB.setTooltip("Undo (Cmd+Z)"); redoB.setTooltip("Redo (Cmd+Shift+Z)");
+   #else
+    undoB.setTooltip("Undo (Ctrl+Z)"); redoB.setTooltip("Redo (Ctrl+Shift+Z)");
+   #endif
+    helpB.setClickingTogglesState(true); helpB.onColour = sig;
+    helpB.setToggleState(help::enabled(), juce::dontSendNotification);
+    helpB.setTooltip("Help texts: rest the mouse on a control to see what it does. Click to switch them off (applies to all Seb Audio plug-ins).");
+    helpB.onClick = [this] { help::setEnabled(helpB.getToggleState()); if (tips) tips->hideTip(); };
+    addAndMakeVisible(helpB);
     bypassB.setClickingTogglesState(true); bypassB.onColour = colours::reduction; bypassB.setTooltip("Bypass");
     if (st.getParameter(bypassId) != nullptr) bypassAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(st, bypassId, bypassB);
     for (auto* c : { (juce::Component*) &undoB, (juce::Component*) &redoB, (juce::Component*) &bypassB }) addAndMakeVisible(c);
@@ -299,8 +404,26 @@ void HeaderControls::switchAB(int to) {
     if (onStateReplaced) onStateReplaced();
 }
 
+void HeaderControls::parentHierarchyChanged() {
+    // one hover-help window and the undo keys per editor, owned here so every plug-in gets them without extra code
+    if (tips != nullptr) return;
+    if (auto* ed = findParentComponentOfClass<juce::AudioProcessorEditor>()) {
+        tips = std::make_unique<HelpTooltipWindow>(ed);
+        keyHost = ed; ed->addKeyListener(this);
+    }
+}
+
+HeaderControls::~HeaderControls() { if (keyHost != nullptr) keyHost->removeKeyListener(this); }
+
+bool HeaderControls::keyPressed(const juce::KeyPress& k, juce::Component*) {
+    if (!k.getModifiers().isCommandDown() || (k.getKeyCode() != 'Z' && k.getKeyCode() != 'z')) return false;
+    if (k.getModifiers().isShiftDown()) um.redo(); else um.undo();
+    return true;
+}
+
 void HeaderControls::timerCallback() {
     undoB.setEnabled(um.canUndo()); redoB.setEnabled(um.canRedo());
+    if (helpB.getToggleState() != help::enabled()) helpB.setToggleState(help::enabled(), juce::dontSendNotification);
     if (bank && presetBox.getSelectedId() != bank->current() + 1) presetBox.setSelectedId(bank->current() + 1, juce::dontSendNotification);
 }
 
@@ -329,6 +452,7 @@ void HeaderControls::resized() {
     bypassB.setBounds(h.removeFromRight(30)); h.removeFromRight(14);
     if (withAB) { copyB.setBounds(h.removeFromRight(50)); bB.setBounds(h.removeFromRight(30)); aB.setBounds(h.removeFromRight(30)); h.removeFromRight(14); }
     redoB.setBounds(h.removeFromRight(30)); undoB.setBounds(h.removeFromRight(30));
+    h.removeFromRight(6); helpB.setBounds(h.removeFromRight(30));
     if (bank) { h.removeFromRight(14); presetBox.setBounds(h.removeFromRight(172)); }
 }
 } // namespace peq::ui

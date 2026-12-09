@@ -1,0 +1,49 @@
+# Align in the ARA SDK's test host (tools/align/ara_testhost.sh): the generic ARA test cases and the guide / dub scenario,
+# by hand only (Actions minutes; run it locally with bash tools/align/ara_testhost.sh). Builds only Align_VST3 and align-cli. Never builds a release, needs no
+# secrets. Test speech: LibriSpeech via tools/align/fetch_align_corpus.py (no ccMixter API).
+name: Align ARA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: align-ara-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  ara:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_COMPRESS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ninja-build ccache xvfb ffmpeg \
+            libasound2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev \
+            libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev
+          python3 -m pip install --quiet numpy soundfile
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-align-${{ github.sha }}
+          restore-keys: ccache-align-
+      - name: Build Align (VST3 for the test host) and align-cli
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPEQ_BUILD_STANDALONE=OFF -DPEQ_BUILD_TESTS=OFF \
+                -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ninja -C build -k 0 -j"$(nproc)" Align_VST3 align-cli
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-align-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Test speech
+        run: python3 tools/align/fetch_align_corpus.py
+      - name: ARA test host
+        run: bash tools/align/ara_testhost.sh

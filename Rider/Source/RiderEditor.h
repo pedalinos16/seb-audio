@@ -16,7 +16,7 @@ public:
 };
 
 // Big rider fader: shows the ride, range min/max shaded; dragging = touch (manual override, riding resumes on release).
-class RiderFader : public juce::Component {
+class RiderFader : public juce::Component, public juce::SettableTooltipClient {
 public:
     explicit RiderFader(RiderProcessor& p) : proc(p) {}
     void paint(juce::Graphics&) override;

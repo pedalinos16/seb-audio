@@ -10,7 +10,7 @@ CalmEditor::LabeledKnob& CalmEditor::addKnob(const juce::String& id, const juce:
     if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(proc.apvts.getParameter(id)))
         lk.knob->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
     addAndMakeVisible(*lk.knob);
-    sAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.apvts, id, *lk.knob));
+    sAtt.push_back(peq::ui::attachKnob(proc.apvts, id, *lk.knob));
     lk.label = std::make_unique<juce::Label>();
     styleCaption(*lk.label, name, small ? 10.0f : 11.0f);
     addAndMakeVisible(*lk.label);
@@ -22,7 +22,9 @@ static const juce::Colour kSignature { 0xff6fe3c1 };   // Calm signature colour 
 CalmEditor::CalmEditor(CalmProcessor& p)
     : AudioProcessorEditor(p), proc(p),
       savedW(int(p.uiState.getProperty("width", 1000))), savedH(int(p.uiState.getProperty("height", 620))),
-      headerCtl(p.apvts, p.undo, p.uiState, cp::kBypass, kSignature), graph(p) {
+      headerCtl(p.apvts, p.undo, p.uiState, cp::kBypass, kSignature), graph(p),
+      assist(peq::ui::DynAssistPanel::Host { p.apvts, p.undo, p.uiState, p.assistFifo, p.assistActive, p.currentRate,
+                                             peq::assist::DynPlugin::Calm, [&p] { return p.getMainBusNumInputChannels(); } }) {
     lnf.signature = kSignature;
     setLookAndFeel(&lnf);
     addAndMakeVisible(headerCtl); headerCtl.setPresets(p.presetBank, p); addAndMakeVisible(graph);
@@ -43,12 +45,29 @@ CalmEditor::CalmEditor(CalmProcessor& p)
     addKnob(cp::kMix, "MIX", 0xff8fb8ff, false); addKnob(cp::kOut, "OUTPUT", 0xff8fb8ff, false);
     knobs[cp::kDepth].knob->getProperties().set("hero", true);
     knobs[cp::kDepth].knob->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 80, 18);
+    knobs[cp::kDepth].knob->setTooltip("How much the resonances are reduced, 0-20. Default 5; 2-6 is subtle, above 10 is strong");
+    knobs[cp::kDetail].knob->setTooltip("Width of what counts as a resonance: low = broad areas, high = narrow peaks only. Default 5");
+    knobs[cp::kAttack].knob->setTooltip("How fast the reduction reacts (ms, at 1 kHz; faster in the highs). Short = catches transients");
+    knobs[cp::kRelease].knob->setTooltip("How fast the reduction lets go (ms). Short = more open, long = smoother");
+    knobs[cp::kMix].knob->setTooltip("Balance between the dry and the processed signal, 0-100 %");
+    knobs[cp::kOut].knob->setTooltip("Output level after the processing, +-24 dB");
     knobs[cp::kHarmonic].knob->setTooltip("Harmonic Protect: keeps the moving harmonics of a voice/instrument, cuts only stationary resonances");
     // side panel
     addKnob(cp::kLink, "LINK", 0xffb48cff, true); addKnob(cp::kFocus, "FOCUS", 0xffb48cff, true);
     for (auto id : { cp::kDetailTiltLo, cp::kDetailTiltHi, cp::kAttackTiltLo, cp::kAttackTiltHi, cp::kReleaseTiltLo, cp::kReleaseTiltHi })
         addKnob(id, "", 0xffffe066, true);
     addKnob(cp::kMaxCut, "MAX CUT", 0xffff6f91, true); addKnob(cp::kTrim, "WET TRIM", 0xffff6f91, true);
+    for (auto [id, tip] : { std::pair { cp::kLink, "Stereo link of the detection: 100 % = both channels get the same reduction, 0 % = independent" },
+                            std::pair { cp::kFocus, "Shifts the processing towards L/Mid (negative) or R/Side (positive). 0 = both equally" },
+                            std::pair { cp::kDetailTiltLo, "Detail in the lows (below ~500 Hz): positive = narrower peaks only, negative = broader" },
+                            std::pair { cp::kDetailTiltHi, "Detail in the highs (above ~2 kHz): positive = narrower peaks only, negative = broader" },
+                            std::pair { cp::kAttackTiltLo, "Attack time in the lows (below ~500 Hz): positive = slower, negative = faster" },
+                            std::pair { cp::kAttackTiltHi, "Attack time in the highs (above ~2 kHz): positive = slower, negative = faster" },
+                            std::pair { cp::kReleaseTiltLo, "Release time in the lows (below ~500 Hz): positive = slower, negative = faster" },
+                            std::pair { cp::kReleaseTiltHi, "Release time in the highs (above ~2 kHz): positive = slower, negative = faster" },
+                            std::pair { cp::kMaxCut, "Upper limit of the reduction at any frequency, 0-40 dB. Default 24 dB" },
+                            std::pair { cp::kTrim, "Level of the processed signal before it is mixed with the dry signal, +-24 dB" } })
+        knobs[id].knob->setTooltip(tip);
 
     resolution.addItemList({ "Low", "Normal", "High" }, 1);
     stereoMode.addItemList({ "Left / Right", "Mid / Side" }, 1);
@@ -58,6 +77,10 @@ CalmEditor::CalmEditor(CalmProcessor& p)
                           std::pair { &quality, cp::kQuality }, std::pair { &phase, cp::kPhase } }) {
         cAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(p.apvts, id, *c)); addAndMakeVisible(c);
     }
+    resolution.setTooltip("Frequency resolution (FFT size). High = finer, more precise in the lows, but more latency and CPU");
+    stereoMode.setTooltip("Process left and right, or mid and side");
+    quality.setTooltip("Analysis overlap: higher = smoother, more accurate processing, more CPU");
+    phase.setTooltip("Minimum: no pre-ringing, less latency. Linear: no phase shift, more latency (= FFT size)");
     delta.setClickingTogglesState(true); delta.onColour = kSignature; delta.setTooltip("Delta: hear only what Calm removes");
     bAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.apvts, cp::kDelta, delta));
     for (auto [b, id] : { std::pair { &lowLat, cp::kLowLatency }, std::pair { &autoGain, cp::kAutoGain } }) {
@@ -66,6 +89,9 @@ CalmEditor::CalmEditor(CalmProcessor& p)
     }
     lowLat.setTooltip("Low latency: 0 samples, minimum phase without lookahead (reacts a bit later)");
     makeSegmented({ &soft, &hard }, kSignature); makeSegmented({ &scIn, &scExt }, kSignature);
+    soft.setTooltip("Soft: adaptive, reacts the same at any input level");
+    hard.setTooltip("Hard: level dependent, louder resonances are cut more (like a fixed threshold)");
+    scIn.setTooltip("Detect from the plug-in's own input");
     scExt.setTooltip("Use the external side-chain input for detection");
     auto setChoice = [this](const juce::String& id, int m) { auto* prm = proc.apvts.getParameter(id); proc.undo.beginNewTransaction();
         prm->beginChangeGesture(); prm->setValueNotifyingHost(prm->convertTo0to1(float(m))); prm->endChangeGesture(); };
@@ -74,19 +100,27 @@ CalmEditor::CalmEditor(CalmProcessor& p)
     for (auto* b : { &soft, &hard, &scIn, &scExt, &lowLat, &autoGain }) addAndMakeVisible(b);
     addAndMakeVisible(delta);
     autoGain.setTooltip("Compensates the level lost by the processing (slow, max +-12 dB) for fair bypass comparisons");
-    learnB.setTooltip("Listen for 10 s and set the depth curve to the resonances found");
+    assistB.setTooltip("Mixing Assist: listens to the track and proposes depth-curve nodes where something rings or sticks out "
+                       "(narrow resonances, harsh or sibilant ranges), each with a reason; ADD puts a node on a free depth band");
     freezeB.setTooltip("Turn the resonances Calm keeps cutting into fixed notches (the dynamic part then only handles the rest)");
     clearB.setTooltip("Remove all frozen notches");
     makeSegmented({ &freezeB, &clearB }, kSignature);
-    learnB.onClick = [this] { proc.engine.requestLearn(10.0); lastLearn = proc.engine.learnReadyCount.load(); };
+    assistB.setClickingTogglesState(true);
+    assistB.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffe8e2a0).withAlpha(0.45f));
+    assistB.setToggleState(bool(p.uiState.getProperty("assistOpen", false)), juce::dontSendNotification);
+    assistB.onClick = [this] {
+        const bool on = assistB.getToggleState();
+        proc.uiState.setProperty("assistOpen", on, nullptr); assist.setVisible(on);
+        if (on && getWidth() < 1320) setSize(1320, getHeight()); else resized();
+    };
+    addChildComponent(assist); assist.setVisible(assistB.getToggleState());
     freezeB.onClick = [this] { applyFreeze(); };
     clearB.onClick = [this] { proc.undo.beginNewTransaction(); for (int b = 0; b < calm::kNumFreeze; ++b) setParam(cp::freezeId(b, "on"), 0.0f); };
-    for (auto* b : { &learnB, &freezeB, &clearB }) addAndMakeVisible(b);
-    lastLearn = proc.engine.learnReadyCount.load();
+    for (auto* b : { &assistB, &freezeB, &clearB }) addAndMakeVisible(b);
     addMouseListener(this, true);
     setResizable(true, true); setResizeLimits(1000, 560, 2400, 1500);
     restoring = false;
-    setSize(juce::jlimit(1000, 2400, savedW), juce::jlimit(560, 1500, savedH));
+    setSize(juce::jlimit(assistB.getToggleState() ? 1320 : 1000, 2400, savedW), juce::jlimit(560, 1500, savedH));
     timerCallback(); startTimerHz(15);
 }
 
@@ -95,21 +129,6 @@ void CalmEditor::mouseDown(const juce::MouseEvent&) { proc.undo.beginNewTransact
 
 void CalmEditor::setParam(const juce::String& id, float v) {
     if (auto* p = proc.apvts.getParameter(id)) { p->beginChangeGesture(); p->setValueNotifyingHost(p->convertTo0to1(v)); p->endChangeGesture(); }
-}
-
-void CalmEditor::applyLearn() {
-    auto& e = proc.engine;
-    const auto peaks = calm::findCurvePeaks(e.learnResult().data(), e.bins(), proc.currentRate, e.fftSize(), 6, 1.5);
-    proc.undo.beginNewTransaction();
-    for (int b = 2; b < calm::kNumWeightBands; ++b) {
-        const int i = b - 2;
-        if (i < int(peaks.size())) {
-            setParam(cp::bandId(b, "type"), 0.0f); setParam(cp::bandId(b, "freq"), float(peaks[size_t(i)].freq));
-            setParam(cp::bandId(b, "sens"), float(juce::jlimit(2.0, 12.0, 0.5 * peaks[size_t(i)].valueDb)));
-            setParam(cp::bandId(b, "q"), float(juce::jlimit(0.5, 8.0, peaks[size_t(i)].q)));
-            setParam(cp::bandId(b, "on"), 1.0f);
-        } else setParam(cp::bandId(b, "on"), 0.0f);
-    }
 }
 
 void CalmEditor::applyFreeze() {
@@ -127,8 +146,6 @@ void CalmEditor::applyFreeze() {
 }
 
 void CalmEditor::timerCallback() {
-    if (const int lc = proc.engine.learnReadyCount.load(); lc != lastLearn) { lastLearn = lc; applyLearn(); learnB.setButtonText("LEARN"); }
-    else if (proc.engine.learnProgressPct.load() > 0 && proc.engine.learnProgressPct.load() < 100) learnB.setButtonText(juce::String(proc.engine.learnProgressPct.load()) + " %");
     const int m = int(proc.apvts.getRawParameterValue(cp::kMode)->load());
     soft.setToggleState(m == 0, juce::dontSendNotification); hard.setToggleState(m == 1, juce::dontSendNotification);
     const bool ext = proc.apvts.getRawParameterValue(cp::kSidechain)->load() > 0.5f;
@@ -179,6 +196,7 @@ void CalmEditor::resized() {
     }
     r.reduce(10, 8);
     sidePanel = r.removeFromRight(216); r.removeFromRight(10);
+    if (assist.isVisible()) { assist.setBounds(r.removeFromRight(peq::ui::DynAssistPanel::kWidth)); r.removeFromRight(10); }
     {
         auto side = sidePanel.reduced(10, 10);
         stereoTitle.setBounds(side.removeFromTop(14)); side.removeFromTop(2);
@@ -201,7 +219,7 @@ void CalmEditor::resized() {
         auto row = side.removeFromTop(juce::jmin(84, side.getHeight())); const int w = row.getWidth() / 2;
         layoutKnob(knobs[cp::kMaxCut], row.removeFromLeft(w), 13); layoutKnob(knobs[cp::kTrim], row, 13);
         auto btm = side.removeFromBottom(26);
-        learnB.setBounds(btm.removeFromLeft(btm.getWidth() / 3 + 4)); btm.removeFromLeft(6);
+        assistB.setBounds(btm.removeFromLeft(btm.getWidth() / 3 + 4)); btm.removeFromLeft(6);
         freezeB.setBounds(btm.removeFromLeft(btm.getWidth() / 2)); clearB.setBounds(btm);
     }
     knobPanel = r.removeFromBottom(juce::jlimit(130, 170, r.getHeight() / 3)); r.removeFromBottom(10);

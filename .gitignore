@@ -3,3 +3,8 @@ build-*/
 dist/
 __pycache__/
 *.wav
+tools/align/corpus/
+
+# listening examples (Fix modules, Align): rendered locally by tools/listening/make_listening.py and
+# tools/align/make_listening.py, never committed
+tools/listening/*/*.flac

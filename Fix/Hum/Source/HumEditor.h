@@ -24,7 +24,7 @@ private:
     peq::ui::HeaderControls headerCtl;
     fixhum::ui::HumDisplay display;
     fixhum::ui::Knob fund { true }, harmDb { true }, slope, q, lines;
-    juce::Slider manual { juce::Slider::LinearBar, juce::Slider::TextBoxLeft };
+    peq::ui::ValueSlider manual { juce::Slider::LinearBar, juce::Slider::TextBoxLeft };
     juce::Label fundL, harmL, slopeL, qL, linesL, baseL, optL;
     peq::ui::IconButton deltaB { "Output removed only", peq::ui::Icon::Headphones };
     juce::TextButton autoB { "AUTO" }, b50 { "50 Hz" }, b60 { "60 Hz" }, manB { "MANUAL" }, protectB { "PROTECT MUSIC" }, linearB { "LINEAR PHASE" };

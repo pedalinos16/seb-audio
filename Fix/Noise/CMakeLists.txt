@@ -9,6 +9,7 @@ if(PEQ_BUILD_TESTS)
   add_executable(fixnoise_tests tests/NoiseTests.cpp)
   target_link_libraries(fixnoise_tests PRIVATE fixnoise_dsp Catch2::Catch2WithMain)
   add_test(NAME fixnoise_dsp COMMAND fixnoise_tests)
+  set_tests_properties(fixnoise_dsp PROPERTIES RUN_SERIAL TRUE)   # measures CPU time: not next to other tests
 endif()
 if(PEQ_BUILD_PLUGIN)
   set(FIXNOISE_GUI_SOURCES Source/NoiseProcessor.cpp Source/NoiseEditor.cpp Source/NoiseParameters.cpp Source/gui/NoiseDisplay.cpp ${CMAKE_SOURCE_DIR}/Source/gui/PeqLookAndFeel.cpp)
@@ -20,7 +21,7 @@ if(PEQ_BUILD_PLUGIN)
     PRODUCT_NAME "SebAudio_FixNoise"
     PLUGIN_NAME "Fix Noise"
     DESCRIPTION "Noise reduction"
-    VERSION 2.1.0
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.fixnoise"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE COPY_PLUGIN_AFTER_BUILD FALSE

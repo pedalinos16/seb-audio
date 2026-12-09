@@ -1,5 +1,6 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "PeqLookAndFeel.h"
 
 namespace peq::ui {
 
@@ -37,7 +38,7 @@ private:
     using BA = juce::AudioProcessorValueTreeState::ButtonAttachment;
     juce::AudioProcessorValueTreeState& state;
     int band = -1;
-    juce::Slider freq, gain, q;
+    ValueSlider freq, gain, q;   // double-click types a value, Alt+click resets
     juce::Label freqL, gainL, qL, title;
     juce::ComboBox slope, place;
     juce::TextButton on { "ON" }, soloB { "S" };
@@ -47,7 +48,7 @@ private:
     std::unique_ptr<BA> oa;
     // dynamics
     juce::TextButton dyn { "DYNAMIC" }, autoThr { "AUTO" }, sc { "SIDECHAIN" };
-    juce::Slider range, thr, atk, rel, knee;
+    ValueSlider range, thr, atk, rel, knee;
     juce::Label rangeL, thrL, atkL, relL, kneeL;
     std::unique_ptr<SA> rangeA, thrA, atkA, relA, kneeA;
     std::unique_ptr<BA> dynA, autoA, scA;

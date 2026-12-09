@@ -9,6 +9,7 @@ if(PEQ_BUILD_TESTS)
   add_executable(fixcrackle_tests tests/CrackleTests.cpp)
   target_link_libraries(fixcrackle_tests PRIVATE fixcrackle_dsp Catch2::Catch2WithMain)
   add_test(NAME fixcrackle_dsp COMMAND fixcrackle_tests)
+  set_tests_properties(fixcrackle_dsp PROPERTIES RUN_SERIAL TRUE)   # measures CPU time: not next to other tests
 endif()
 if(PEQ_BUILD_PLUGIN)
   set(FIXCRACKLE_GUI_SOURCES Source/CrackleProcessor.cpp Source/CrackleEditor.cpp Source/CrackleParameters.cpp Source/gui/CrackleDisplay.cpp ${CMAKE_SOURCE_DIR}/Source/gui/PeqLookAndFeel.cpp)
@@ -20,7 +21,7 @@ if(PEQ_BUILD_PLUGIN)
     PRODUCT_NAME "SebAudio_FixCrackle"
     PLUGIN_NAME "Fix Crackle"
     DESCRIPTION "Crackle removal"
-    VERSION 2.1.0
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.fixcrackle"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE COPY_PLUGIN_AFTER_BUILD FALSE

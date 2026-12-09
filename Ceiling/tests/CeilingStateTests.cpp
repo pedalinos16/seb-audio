@@ -76,4 +76,45 @@ TEST_CASE("Factory presets: valid ids and ranges, apply and reset", "[presets]")
     CHECK(a.getProgramName(0) == "Default");
 }
 
+TEST_CASE("Ceiling Mixing Assist: input tap and proposals", "[gui][assist]") {
+    juce::ScopedJuceInitialiser_GUI init;
+    CeilingProcessor a; a.prepareToPlay(48000, 512);
+    // the tap: only while the learn pass is active, interleaved L / R of the input (before the limiter)
+    juce::AudioBuffer<float> buf(2, 512); juce::MidiBuffer mid;
+    for (int i = 0; i < 512; ++i) { buf.setSample(0, i, 0.5f); buf.setSample(1, i, -0.25f); }
+    a.processBlock(buf, mid);
+    std::vector<float> got(2048); CHECK(a.assistFifo.pull(got.data(), 2048) == 0);   // inactive: nothing
+    a.assistActive = true;
+    for (int i = 0; i < 512; ++i) { buf.setSample(0, i, 0.5f); buf.setSample(1, i, -0.25f); }
+    a.processBlock(buf, mid);
+    REQUIRE(a.assistFifo.pull(got.data(), 2048) == 1024);
+    CHECK(got[0] == 0.5f); CHECK(got[1] == -0.25f); CHECK(got[1022] == 0.5f); CHECK(got[1023] == -0.25f);   // the limiter had not touched it yet
+    a.assistActive = false;
+
+    a.uiState.setProperty("assistOpen", true, nullptr);
+    std::unique_ptr<juce::AudioProcessorEditor> ed(a.createEditor());
+    CHECK(ed->getWidth() >= 1250);
+    peq::ui::DynAssistPanel panel(peq::ui::DynAssistPanel::Host { a.apvts, a.undo, a.uiState, a.assistFifo, a.assistActive, a.currentRate,
+                                                                  peq::assist::DynPlugin::Ceiling, [] { return 2; } });
+    panel.setBounds(0, 0, peq::ui::DynAssistPanel::kWidth, 600);
+    juce::Random rng(9); std::vector<float> x;
+    for (int i = 0; i < 16 * 48000; ++i) { x.push_back(0.1f * (rng.nextFloat() * 2 - 1)); x.push_back(0.1f * (rng.nextFloat() * 2 - 1)); }
+    panel.learnFromForTest(x.data(), int(x.size() / 2), 48000.0);   // source 0: streaming, -14 LUFS, -1 dBTP
+    CHECK(panel.numProposals() >= 3);
+    a.undo.beginNewTransaction(); panel.applyAllForTest();
+    CHECK(getP(a, cp::kGain) > 3.0f); CHECK(getP(a, cp::kGain) < 30.0f);
+    CHECK(std::abs(getP(a, cp::kCeiling) + 1.0f) < 0.02f);
+    CHECK(getP(a, cp::kTruePeak) > 0.5f); CHECK(getP(a, cp::kOversampling) == 2);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(200);   // parameter values reach the value tree (and the undo manager) from a timer
+    a.undo.undo();   // the whole proposal is one undo step
+    CHECK(getP(a, cp::kGain) == 0.0f);
+    if (auto* path = std::getenv("CEILING_ASSIST_SNAPSHOT")) {
+        a.undo.redo(); ed->setSize(1250, 620); juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+        juce::File f(path); f.deleteFile(); juce::FileOutputStream os(f); juce::PNGImageFormat().writeImageToStream(ed->createComponentSnapshot(ed->getLocalBounds(), true, 1.0f), os);
+        panel.setBounds(0, 0, peq::ui::DynAssistPanel::kWidth, 700);   // and the panel alone with the proposals
+        juce::File f2(juce::String(path).replace(".png", "_panel.png")); f2.deleteFile(); juce::FileOutputStream os2(f2);
+        juce::PNGImageFormat().writeImageToStream(panel.createComponentSnapshot(panel.getLocalBounds(), true, 1.0f), os2);
+    }
+}
+
 int main(int argc, char** argv) { return Catch::Session().run(argc, argv); }

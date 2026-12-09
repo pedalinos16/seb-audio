@@ -16,6 +16,7 @@ HoursEditor::HoursEditor(HoursProcessor& p) : AudioProcessorEditor(p), proc(p), 
     addAndMakeVisible(headerCtl);
     pauseB.setClickingTogglesState(true); pauseB.setColour(juce::TextButton::buttonOnColourId, colours::reduction);
     pauseB.onClick = [this] { proc.tracker.paused = pauseB.getToggleState(); };
+    pauseB.setTooltip("Stop counting time until you click again (e.g. during a break or a call)");
     minusB.onClick = [this] { proc.tracker.addManual(proc.clock(), -300); proc.writeJournal(); };
     plusB.onClick = [this] { proc.tracker.addManual(proc.clock(), 300); proc.writeJournal(); };
     minusB.setTooltip("Correct the time: remove 5 minutes from the current task"); plusB.setTooltip("Add 5 minutes to the current task (e.g. work done away from the DAW)");
@@ -36,6 +37,8 @@ HoursEditor::HoursEditor(HoursProcessor& p) : AudioProcessorEditor(p), proc(p), 
     idleBox.onChange = [this] { const int m[] = { 1, 2, 3, 5, 10, 20 }; proc.tracker.idleThreshold = 60.0 * m[idleBox.getSelectedItemIndex()]; };
     idleBox.setTooltip("Stop counting after this long without mouse or keyboard input (playback always counts)");
     csvB.onClick = [this] { exportFile(".csv", csv()); };
+    csvB.setTooltip("Save the complete log as a CSV file (semicolon-separated) for a spreadsheet or invoice");
+    copyB.setTooltip("Copy a short text summary (project, total time, amount, time per task) to the clipboard");
     reportB.onClick = [this] { exportFile(".html", htmlReport()); };
     reportB.setTooltip("HTML report (open it in a browser and print to PDF)");
     copyB.onClick = [this] { juce::SystemClipboard::copyTextToClipboard(summary()); };
@@ -54,6 +57,11 @@ HoursEditor::HoursEditor(HoursProcessor& p) : AudioProcessorEditor(p), proc(p), 
     rateE.setInputRestrictions(10, "0123456789.,"); budgetE.setInputRestrictions(8, "0123456789.,"); currencyE.setInputRestrictions(4);
     nameE.setText(proc.projectName, false); whoE.setText(proc.tracker.who, false); currencyE.setText(proc.currency, false);
     rateE.setText(proc.rate > 0 ? juce::String(proc.rate, 2) : "", false); budgetE.setText(proc.budgetHours > 0 ? juce::String(proc.budgetHours, 1) : "", false);
+    nameE.setTooltip("Project name, used in the display, the report and the export file names");
+    whoE.setTooltip("Who is working now; stored with each new log entry");
+    rateE.setTooltip("Hourly rate; when set, the time is also shown as an amount");
+    currencyE.setTooltip("Currency shown after amounts (up to 4 characters)");
+    budgetE.setTooltip("Planned hours for the project; a bar shows how much of the budget is used");
     rateE.setTextToShowWhenEmpty("0", colours::gridText); budgetE.setTextToShowWhenEmpty("none", colours::gridText);
     // log table
     auto& h = table.getHeader();
@@ -64,6 +72,7 @@ HoursEditor::HoursEditor(HoursProcessor& p) : AudioProcessorEditor(p), proc(p), 
     table.setColour(juce::ListBox::backgroundColourId, juce::Colour(0xff121419)); table.setRowHeight(22);
     h.setColour(juce::TableHeaderComponent::backgroundColourId, juce::Colour(0xff1c2029)); h.setColour(juce::TableHeaderComponent::textColourId, colours::gridText.brighter(0.3f));
     h.setColour(juce::TableHeaderComponent::outlineColourId, juce::Colours::transparentBlack);
+    table.setTooltip("Every counted stretch of time, newest first. Double-click a row to add or edit its note");
     addAndMakeVisible(table);
     setResizable(true, true); setResizeLimits(900, 600, 2000, 1400);
     setSize(int(p.uiState.getProperty("width", 1000)), int(p.uiState.getProperty("height", 660)));

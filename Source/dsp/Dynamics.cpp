@@ -60,7 +60,7 @@ double BandDetector::process(const double* a, const double* b, int n, double fre
         env += (lvl > env ? cAtk : cRel) * (lvl - env);
         slowPow += cSlow * (pw - slowPow);
     }
-    lastLevelDb = 20.0 * std::log10(std::max(env, 1e-6));
+    lastLevelDb = 20.0 * std::log10(std::max(env, 1e-6)) + kDynDetectorOffsetDb;
     const double thr = d.autoThreshold ? 10.0 * std::log10(std::max(2.0 * slowPow, 1e-12)) : d.thresholdDb;
     offset = gainComputer(lastLevelDb, thr, d.kneeDb, d.rangeDb);
     return offset;

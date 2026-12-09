@@ -19,7 +19,7 @@ HumEditor::HumEditor(HumProcessor& p)
              K { &slope, &slopeL, "SLOPE", hp::kSlope, 0xff8fb8ff, "Reduction change per octave of harmonic number (positive = less on high harmonics)" },
              K { &q, &qL, "Q", hp::kQ, 0xff8fb8ff, "Notch sharpness at the fundamental (harmonics get sqrt(k) narrower relative to their frequency)" },
              K { &lines, &linesL, "LINES", hp::kHarmonics, 0xff8fb8ff, "Number of hum lines removed (fundamental + harmonics, up to 40)" } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k)); k->setTooltip(tip);
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k)); k->setTooltip(tip);
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
@@ -31,9 +31,12 @@ HumEditor::HumEditor(HumProcessor& p)
     autoB.onClick = [this] { setChoice(hp::kBase, 0); }; b50.onClick = [this] { setChoice(hp::kBase, 1); };
     b60.onClick = [this] { setChoice(hp::kBase, 2); }; manB.onClick = [this] { setChoice(hp::kBase, 3); };
     autoB.setTooltip("Detect 50 or 60 Hz and track slow drift");
+    b50.setTooltip("50 Hz hum family (mains frequency in Europe, most of Asia, Africa, Australia)");
+    b60.setTooltip("60 Hz hum family (mains frequency in North America, parts of South America, Japan East)");
+    manB.setTooltip("Set the hum frequency yourself with the knob below (40-70 Hz, e.g. for generators or tape speed errors)");
     manual.setColour(juce::Slider::trackColourId, kSignature.withAlpha(0.35f)); manual.setColour(juce::Slider::backgroundColourId, juce::Colour(0xff15181d));
     manual.setColour(juce::Slider::textBoxTextColourId, colours::curve); manual.setTextBoxStyle(juce::Slider::TextBoxRight, false, 74, 22); manual.setColour(juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
-    sAtt.push_back(std::make_unique<SA>(p.apvts, hp::kManualHz, manual)); addAndMakeVisible(manual);
+    sAtt.push_back(peq::ui::attachKnob(p.apvts, hp::kManualHz, manual)); addAndMakeVisible(manual);
     manual.setTooltip("Fixed hum frequency (manual mode, no tracking)");
     for (auto* b : { &protectB, &linearB }) { b->setClickingTogglesState(true); b->setColour(juce::TextButton::buttonOnColourId, kSignature); addAndMakeVisible(b); }
     protectB.setTooltip("Leave hum lines alone that carry no stationary hum (notes and voices passing over a line)");

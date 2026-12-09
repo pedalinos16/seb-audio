@@ -1,4 +1,5 @@
 #pragma once
+#include "dsp/EssTuning.h"
 #include "dsp/EssEngine.h"
 #include <cmath>
 #include <numbers>
@@ -10,6 +11,13 @@ using namespace ess;
 constexpr double kPi = std::numbers::pi;
 
 struct Stereo { std::vector<double> L, R; };
+// calibrated gain law (EssTuning.h) for a steady tone `overDb` above the threshold (knee ignored: > 1 dB over)
+// overshoot of a steady tone at `levelDb` over the user threshold `thrDb`, through the calibrated threshold law
+inline double overDb(double levelDb, double thrDb) { return levelDb - effectiveThresholdDb(thrDb); }
+inline double lawDb(double overDb, double rangeDb) {
+    if (overDb <= 0) return 0.0;
+    return std::min(rangeDb, rangeDb * kTune.rangeScale * (1.0 - std::exp(-overDb / kTune.satDb)));
+}
 
 inline Stereo run(double fs, const EssParams& p, Stereo in, int block = 256, const Stereo* sc = nullptr) {
     EssEngine e; e.prepare(fs, block, 2); e.setParams(p);

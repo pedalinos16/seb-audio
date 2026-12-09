@@ -19,8 +19,8 @@ if(PEQ_BUILD_PLUGIN)
     PLUGIN_CODE Rdr1
     FORMATS ${PEQ_FORMATS}
     PRODUCT_NAME "SebAudio_Rider"
-    PLUGIN_NAME "Rider"
-    VERSION 2.0.0
+    PLUGIN_NAME "Ride"
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.rider"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE COPY_PLUGIN_AFTER_BUILD FALSE
@@ -35,7 +35,7 @@ if(PEQ_BUILD_PLUGIN)
     target_sources(rider_state_tests PRIVATE tests/RiderStateTests.cpp ${RIDER_GUI_SOURCES})
     target_include_directories(rider_state_tests PRIVATE Source ${CMAKE_SOURCE_DIR}/Source)
     target_compile_definitions(rider_state_tests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 RIDER_STATE_TESTS=1 JUCE_MODAL_LOOPS_PERMITTED=1
-      JucePlugin_Name="Rider" JucePlugin_IsSynth=0 JucePlugin_WantsMidiInput=0 JucePlugin_ProducesMidiOutput=0 JucePlugin_IsMidiEffect=0)
+      JucePlugin_Name="Ride" JucePlugin_IsSynth=0 JucePlugin_WantsMidiInput=0 JucePlugin_ProducesMidiOutput=0 JucePlugin_IsMidiEffect=0)
     target_link_libraries(rider_state_tests PRIVATE rider_dsp Catch2::Catch2 juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
     add_test(NAME rider_state COMMAND rider_state_tests)
   endif()

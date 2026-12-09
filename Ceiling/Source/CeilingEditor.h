@@ -2,6 +2,7 @@
 #include "CeilingProcessor.h"
 #include "gui/CeilingDisplay.h"
 #include "gui/PeqLookAndFeel.h"
+#include "gui/DynAssistPanel.h"
 
 namespace ceiling::ui {
 class Knob : public juce::Slider {
@@ -30,9 +31,10 @@ private:
     CeilingProcessor& proc;
     peq::ui::PeqLookAndFeel lnf;
     peq::ui::HeaderControls headerCtl;
+    peq::ui::DynAssistPanel assist;
     ceiling::ui::LevelDisplay display;
     juce::Label styleL, styleDesc, advL, osL, ditherL, dispL;
-    juce::TextButton tpB { "TRUE PEAK" }, unityB { "UNITY GAIN" }, dcB { "DC" }, compactB { "COMPACT" }, resetB { "RESET" };
+    juce::TextButton tpB { "TRUE PEAK" }, unityB { "UNITY GAIN" }, dcB { "DC" }, compactB { "COMPACT" }, resetB { "RESET" }, assistB { "ASSIST" };
     peq::ui::IconButton auditionB { "Audition", peq::ui::Icon::Headphones };
     juce::ComboBox style, oversampling, dither, shaping, dispMode, scale, loudMode;
     std::vector<LabeledKnob> knobs;

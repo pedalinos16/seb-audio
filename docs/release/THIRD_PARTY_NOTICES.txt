@@ -21,3 +21,6 @@ VST3 SDK – (c) Steinberg Media Technologies GmbH
     OR IMPLIED WARRANTIES ARE DISCLAIMED.
 
 AudioUnitSDK – (c) Apple Inc., Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+ARA Audio Random Access SDK (ARA_API, ARA_Library) – (c) Celemony Software GmbH
+  Used in Align under the Apache License 2.0 (http://www.apache.org/licenses/LICENSE-2.0).

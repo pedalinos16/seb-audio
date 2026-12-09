@@ -2,6 +2,7 @@
 #include "BandsProcessor.h"
 #include "gui/BandsGraph.h"
 #include "gui/PeqLookAndFeel.h"
+#include "gui/DynAssistPanel.h"
 #include <map>
 
 namespace bands::ui {
@@ -32,9 +33,10 @@ private:
     BandsProcessor& proc;
     peq::ui::PeqLookAndFeel lnf;
     peq::ui::HeaderControls headerCtl;
+    peq::ui::DynAssistPanel assist;
     bands::ui::BandsGraph graph;
     juce::Label bandTitle, hint, phaseL, osL, anL;
-    juce::TextButton freezeB { "FREEZE" },
+    juce::TextButton freezeB { "FREEZE" }, assistB { "ASSIST" },
         soloB { "SOLO" }, muteB { "MUTE" }, bandBypB { "BYPASS" }, trigB { "TRIGGER" }, scB { "EXT SC" }, delB { "DELETE" };
     juce::Rectangle<int> header, status;
     juce::ComboBox phase, oversampling, analyzer, mode, stereo, slope;

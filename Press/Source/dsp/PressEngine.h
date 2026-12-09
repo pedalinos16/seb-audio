@@ -12,6 +12,7 @@ namespace press {
 
 // Static gain change (dB) for a steady detector level L (dBFS, sine peak) — the curve the knee display draws and the tests
 // check. Feedback styles: equilibrium of the output-referenced gain computer (equals the feed-forward curve for a hard knee).
+PressParams withStyleLocks(const PressParams& p) noexcept;
 double staticGain(const PressParams& p, double L) noexcept;
 
 // Side-chain EQ: 6 bands, PEQ shapes (analog-matched EqBand) + brickwall (2 x 96 dB/oct) + all-pass; Stereo/Mid/Side bands.
@@ -61,6 +62,7 @@ private:
     template <typename T> void processT(T* const* io, int numCh, int n, const T* const* sc, int scCh) noexcept;
     template <typename T> void chunk(T* const* io, int numCh, int n, const T* const* sc, int scCh) noexcept;
     double saturate(double x, int c) noexcept;
+    double curve(double u) const noexcept;
     // TTM (three-band): audio and detector splits per channel, per-band detector / gain
     struct Ttm { Lr4 aLo, aHi, dLo, dHi; double pk[3]{}, ms[3]{}, g[3]{}; } ttm[2];
     double fs = 48000; int nch = 2;
@@ -68,7 +70,7 @@ private:
     bool first = true;
     ScEq scEq;
     // detector / gain state per detection channel
-    struct Det { double pk = 0, ms = 0, g = 0, activity = 0, pkS = 0, msS = 0, crest = 3; int hold = 0; } det[2];
+    struct Det { double pk = 0, ms = 0, g = 0, gs = 0, activity = 0, pkS = 0, msS = 0, crest = 3; int hold = 0; } det[2];
     std::vector<double> gDelay[2]; int gPos = 0;
     std::vector<double> aDelay[2]; int aPos = 0;
     std::vector<double> dryDelay[2]; int dPos = 0;

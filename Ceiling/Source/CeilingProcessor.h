@@ -3,6 +3,8 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "CeilingParameters.h"
 #include "dsp/CeilingEngine.h"
+#include "AnalyzerFifo.h"
+#include "assist/DynAssistTap.h"
 
 class CeilingProcessor : public juce::AudioProcessor, private juce::Timer {
 public:
@@ -30,7 +32,11 @@ public:
     juce::ValueTree uiState { "UI" };
     ceiling::CeilingEngine engine;
     std::atomic<double> currentRate { 48000.0 };
+    // Mixing Assist "learn" pass: while set, the input (before the limiter, interleaved L / R) is also pushed to assistFifo
+    peq::AnalyzerFifo assistFifo;
+    std::atomic<bool> assistActive { false };
 private:
+    juce::AudioBuffer<float> assistScratch { 1, 8192 };
     template <typename T> void processT(juce::AudioBuffer<T>&);
     void timerCallback() override;
     ceiling::params::Refs refs;

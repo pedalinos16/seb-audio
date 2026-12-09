@@ -27,6 +27,9 @@ public:
     // For tests/tools: block until the background designer has produced a kernel for the current settings.
     bool waitForKernel(int timeoutMs = 5000);
     uint32_t kernelCount() const noexcept { return kernelsDesigned.load(); }
+    // Offline rendering (bounce): the audio thread waits for the first kernel of a phase mode instead of passing the
+    // signal through unprocessed until the background designer has finished.
+    void setOffline(bool b) noexcept { offline = b; }
     void setLinearKaiserBeta(double b) noexcept { linear.kaiserBeta = b; } // tuning/tests
     void prepare(double sampleRate, int maxBlock, int numChannels);
     void reset();
@@ -58,6 +61,8 @@ private:
     EqSnapshot lastSnap{}; bool snapValid = false;
     uint32_t designedVersion = 0xffffffffu; int designedMode = -1;
     std::atomic<uint32_t> kernelsDesigned{0};
+    std::atomic<int> kernelMode{-1}; // phase mode of the last designed kernel (-1: none since the last reconfiguration)
+    bool offline = false;
     std::vector<double> dryDelay[2]; int dryPos = 0, maxDelay = 1;
     bool firstBlock = true;
     void processSub(double* L, double* R, int n, bool stereo) noexcept;

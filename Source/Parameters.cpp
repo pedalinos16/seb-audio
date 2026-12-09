@@ -53,9 +53,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout createLayout() {
             AudioParameterFloatAttributes().withLabel("dB").withStringFromValueFunction([](float v, int) { return String(v, 1) + " dB"; })));
         group->addChild(std::make_unique<AudioParameterBool>(ParameterID { id(b, "auto"), 1 }, n + "Auto Threshold", false));
         group->addChild(std::make_unique<AudioParameterFloat>(ParameterID { id(b, "atk"), 1 }, n + "Attack",
-            NormalisableRange<float>(0.1f, 200.0f, 0.0f, 0.35f), 10.0f, AudioParameterFloatAttributes().withStringFromValueFunction(msText)));
+            NormalisableRange<float>(0.1f, 200.0f, 0.0f, 0.35f), 14.0f, AudioParameterFloatAttributes().withStringFromValueFunction(msText)));
         group->addChild(std::make_unique<AudioParameterFloat>(ParameterID { id(b, "rel"), 1 }, n + "Release",
-            NormalisableRange<float>(5.0f, 3000.0f, 0.0f, 0.35f), 120.0f, AudioParameterFloatAttributes().withStringFromValueFunction(msText)));
+            NormalisableRange<float>(5.0f, 3000.0f, 0.0f, 0.35f), 94.0f, AudioParameterFloatAttributes().withStringFromValueFunction(msText)));
         group->addChild(std::make_unique<AudioParameterFloat>(ParameterID { id(b, "knee"), 1 }, n + "Knee",
             NormalisableRange<float>(0.0f, 24.0f), 6.0f,
             AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) { return String(v, 1) + " dB"; })));

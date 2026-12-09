@@ -9,6 +9,7 @@ if(PEQ_BUILD_TESTS)
   add_executable(fixbreath_tests tests/BreathTests.cpp)
   target_link_libraries(fixbreath_tests PRIVATE fixbreath_dsp Catch2::Catch2WithMain)
   add_test(NAME fixbreath_dsp COMMAND fixbreath_tests)
+  set_tests_properties(fixbreath_dsp PROPERTIES RUN_SERIAL TRUE)   # measures CPU time: not next to other tests
 endif()
 if(PEQ_BUILD_PLUGIN)
   set(FIXBREATH_GUI_SOURCES Source/BreathProcessor.cpp Source/BreathEditor.cpp Source/BreathParameters.cpp Source/gui/BreathDisplay.cpp ${CMAKE_SOURCE_DIR}/Source/gui/PeqLookAndFeel.cpp)
@@ -20,7 +21,7 @@ if(PEQ_BUILD_PLUGIN)
     PRODUCT_NAME "SebAudio_FixBreath"
     PLUGIN_NAME "Fix Breath"
     DESCRIPTION "Breath control"
-    VERSION 2.1.0
+    VERSION 2.2.0
     BUNDLE_ID "com.sebaudio.fixbreath"
     IS_SYNTH FALSE NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE COPY_PLUGIN_AFTER_BUILD FALSE

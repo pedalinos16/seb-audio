@@ -7,6 +7,21 @@ static const std::pair<const char*, const char*> kBandKnobs[] = {
     { "thresh", "THRESHOLD" }, { "range", "RANGE" }, { "ratio", "RATIO" }, { "knee", "KNEE" }, { "attack", "ATTACK" }, { "release", "RELEASE" },
     { "lookahead", "LOOKAHEAD" }, { "gain", "GAIN" }, { "link", "LINK" }, { "tlo", "TRIG LOW" }, { "thi", "TRIG HIGH" } };
 
+// help texts for the band knobs, same order as kBandKnobs
+static const char* const kBandKnobTips[] = {
+    "Level (dBFS, sine peak) in the band where the gain change starts",
+    "Maximum gain change of this band in dB. Limits how far it can cut or boost",
+    "How strongly the band reacts above/below the threshold. 2:1 to 4:1 is gentle, max = inf:1",
+    "Softens the transition around the threshold over this many dB. 0 = hard knee",
+    "How fast the gain change reacts (ms). Short = catches transients, long = lets them through",
+    "How fast the gain returns (ms). Faster in the highs, slower in the lows, and slower after sustained gain change",
+    "Delays the audio so the band can react before peaks arrive (0-20 ms). Adds latency",
+    "Static gain of this band region in dB, added to the dynamic gain change",
+    "Stereo link of the detection: 100 % = both channels get the same gain change, 0 % = independent",
+    "Low edge of the detection range when TRIGGER is on",
+    "High edge of the detection range when TRIGGER is on" };
+static_assert(std::size(kBandKnobTips) == std::size(kBandKnobs), "one help text per band knob");
+
 static const juce::Colour kSignature { 0xffffa94d };   // Bands signature colour (design 2)
 
 static void styleLabel(juce::Label& l, float size, bool bold = false) {
@@ -14,7 +29,9 @@ static void styleLabel(juce::Label& l, float size, bool bold = false) {
     l.setColour(juce::Label::textColourId, colours::gridText.brighter(0.25f)); l.setJustificationType(juce::Justification::centred);
 }
 
-BandsEditor::BandsEditor(BandsProcessor& p) : AudioProcessorEditor(p), proc(p), headerCtl(p.apvts, p.undo, p.uiState, bp::kBypass, kSignature), graph(p) {
+BandsEditor::BandsEditor(BandsProcessor& p) : AudioProcessorEditor(p), proc(p), headerCtl(p.apvts, p.undo, p.uiState, bp::kBypass, kSignature),
+      assist(peq::ui::DynAssistPanel::Host { p.apvts, p.undo, p.uiState, p.assistFifo, p.assistActive, p.currentRate,
+                                             peq::assist::DynPlugin::Bands, [&p] { return p.getMainBusNumInputChannels(); } }), graph(p) {
     lnf.signature = kSignature;
     setLookAndFeel(&lnf);
     addAndMakeVisible(headerCtl); headerCtl.setPresets(p.presetBank, p); addAndMakeVisible(graph);
@@ -28,13 +45,21 @@ BandsEditor::BandsEditor(BandsProcessor& p) : AudioProcessorEditor(p), proc(p), 
     for (int i = 0; i < int(std::size(kBandKnobs)); ++i) {
         LabeledKnob lk; lk.knob = std::make_unique<bands::ui::Knob>(); lk.label = std::make_unique<juce::Label>();
         lk.label->setText(kBandKnobs[i].second, juce::dontSendNotification); styleLabel(*lk.label, 10.5f);
+        lk.knob->setTooltip(kBandKnobTips[i]);
         addChildComponent(*lk.knob); addChildComponent(*lk.label); bandKnobs.push_back(std::move(lk));
     }
     mode.addItemList(bp::kModes, 1); stereo.addItemList(bp::kStereo, 1); slope.addItemList(bp::kSlopeNames, 1);
     for (auto* c : { &mode, &stereo, &slope }) addChildComponent(c);
+    mode.setTooltip("Compress/Limit: turn loud parts down. Expand/Gate: turn quiet parts down. Upward: bring quiet parts up");
+    stereo.setTooltip("Process the band on both channels (Stereo), or only on the Mid or the Side signal");
+    slope.setTooltip("Steepness of the band edges, 6-48 dB/oct. Steeper = sharper separation from the neighbouring range");
     for (auto* b : { &soloB, &muteB, &bandBypB, &trigB, &scB }) { b->setClickingTogglesState(true); addChildComponent(b); }
     trigB.setTooltip("Separate trigger range: detect in TRIG LOW..TRIG HIGH, process the band range");
     scB.setTooltip("Detect from the external side-chain input");
+    soloB.setTooltip("Listen to this band region only");
+    muteB.setTooltip("Silence this band region");
+    bandBypB.setTooltip("Bypass this band: no gain change in its range");
+    delB.setTooltip("Remove this band (Delete/Backspace)");
     delB.onClick = [this] { const int b = graph.selected(); if (b < 0) return; proc.undo.beginNewTransaction();
         auto* q = proc.apvts.getParameter(bp::bandId(b, "on")); q->beginChangeGesture(); q->setValueNotifyingHost(0.0f); q->endChangeGesture(); graph.select(-1); };
     addChildComponent(delB);
@@ -49,10 +74,12 @@ BandsEditor::BandsEditor(BandsProcessor& p) : AudioProcessorEditor(p), proc(p), 
     for (auto [c, id] : { std::pair { &phase, bp::kPhase }, std::pair { &oversampling, bp::kOversampling } }) {
         globalCAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(p.apvts, id, *c)); addAndMakeVisible(c);
     }
+    oversampling.setTooltip("Runs the processing at 2x or 4x the sample rate: less aliasing from fast gain changes, more CPU and a little latency");
     phase.setTooltip("Dynamic Phase: zero latency, untouched where no gain changes. Linear Phase: no phase shift, latency. Minimum Phase: crossover based");
     analyzer.addItemList({ "Off", "Pre", "Post", "Pre + Post" }, 1);
     analyzer.setSelectedItemIndex(graph.analyzerMode(), juce::dontSendNotification);
     analyzer.onChange = [this] { proc.uiState.setProperty("analyzer", analyzer.getSelectedItemIndex(), nullptr); };
+    analyzer.setTooltip("Spectrum display: input (Pre, filled), output (Post, line), both, or off");
     addAndMakeVisible(analyzer);
     freezeB.setClickingTogglesState(true); freezeB.onClick = [this] { graph.frozen = freezeB.getToggleState(); };
     freezeB.setColour(juce::TextButton::buttonOnColourId, kSignature); freezeB.setTooltip("Freeze the analyzer");
@@ -62,16 +89,30 @@ BandsEditor::BandsEditor(BandsProcessor& p) : AudioProcessorEditor(p), proc(p), 
         lk->knob->setColour(juce::Slider::rotarySliderFillColourId, kSignature);
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             lk->knob->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
-        globalSAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.apvts, id, *lk->knob));
+        lk->knob->setTooltip(juce::String(nm) == "MIX" ? "Dry/processed balance, 0-200 %. 100 % = fully processed, above 100 % exaggerates the effect"
+                                                       : "Output level after the processing, +-36 dB");
+        globalSAtt.push_back(peq::ui::attachKnob(p.apvts, id, *lk->knob));
         addAndMakeVisible(*lk->knob); addAndMakeVisible(*lk->label);
     }
     addAndMakeVisible(freezeB);
     makeSegmented({ &soloB, &muteB }, kSignature); makeSegmented({ &bandBypB, &scB }, kSignature); makeSegmented({ &trigB, &delB }, kSignature);
 
+    // Mixing Assist: side panel right of the graph (docs/MIX_ASSIST.md, "Dynamics assists")
+    assistB.setClickingTogglesState(true);
+    assistB.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffe8e2a0).withAlpha(0.45f));
+    assistB.setToggleState(bool(p.uiState.getProperty("assistOpen", false)), juce::dontSendNotification);
+    assistB.setTooltip("Mixing Assist: listens to the track and proposes a band split with threshold, ratio and times where the level varies (bands 1 to 5)");
+    assistB.onClick = [this] {
+        const bool on = assistB.getToggleState();
+        proc.uiState.setProperty("assistOpen", on, nullptr); assist.setVisible(on);
+        if (on && getWidth() < 1200) setSize(1200, getHeight()); else resized();
+    };
+    addAndMakeVisible(assistB);
+    addChildComponent(assist); assist.setVisible(assistB.getToggleState());
     bindBand(graph.selected());
     setWantsKeyboardFocus(true);
     setResizable(true, true); setResizeLimits(860, 540, 2400, 1500);
-    setSize(int(p.uiState.getProperty("width", 1040)), int(p.uiState.getProperty("height", 640)));
+    setSize(std::max(assistB.getToggleState() ? 1200 : 860, int(p.uiState.getProperty("width", 1040))), int(p.uiState.getProperty("height", 640)));
     startTimerHz(30);
 }
 
@@ -90,7 +131,7 @@ void BandsEditor::bindBand(int b) {
         lk.knob->setColour(juce::Slider::rotarySliderFillColourId, colours::band(b));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(proc.apvts.getParameter(id)))
             lk.knob->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
-        bandSAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(proc.apvts, id, *lk.knob));
+        bandSAtt.push_back(peq::ui::attachKnob(proc.apvts, id, *lk.knob));
     }
     for (auto [c, id] : { std::pair { &mode, "mode" }, std::pair { &stereo, "stereo" }, std::pair { &slope, "slope" } }) {
         c->setVisible(on); if (on) bandCAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(proc.apvts, bp::bandId(b, id), *c));
@@ -169,9 +210,11 @@ void BandsEditor::resized() {
         phaseL.setBounds(s.removeFromLeft(74)); s.removeFromLeft(4); phase.setBounds(s.removeFromLeft(140)); s.removeFromLeft(14);
         osL.setBounds(s.removeFromLeft(90)); s.removeFromLeft(4); oversampling.setBounds(s.removeFromLeft(64)); s.removeFromLeft(14);
         anL.setBounds(s.removeFromLeft(60)); s.removeFromLeft(4); analyzer.setBounds(s.removeFromLeft(100)); s.removeFromLeft(6);
-        freezeB.setBounds(s.removeFromLeft(70));
+        freezeB.setBounds(s.removeFromLeft(70)); s.removeFromLeft(14);
+        assistB.setBounds(s.removeFromLeft(70));
     }
     r.reduce(10, 8);
+    if (assist.isVisible()) { assist.setBounds(r.removeFromRight(peq::ui::DynAssistPanel::kWidth)); r.removeFromRight(10); }
     auto bottom = r.removeFromBottom(200);
     r.removeFromBottom(10);
     globalArea = bottom.removeFromRight(200); bottom.removeFromRight(10);

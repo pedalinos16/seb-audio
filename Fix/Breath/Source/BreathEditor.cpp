@@ -17,7 +17,7 @@ BreathEditor::BreathEditor(BreathProcessor& p)
              K { &target, &targetL, "TARGET LEVEL", bp::kTarget, 0xffffc061, "Target mode: breaths louder than this are brought down to it, quiet ones stay (most natural)" },
              K { &fade, &fadeL, "FADE", bp::kFade, 0xff8fb8ff, "Fade into and out of each breath (5-100 ms)" },
              K { &sens, &sensL, "SENSITIVITY", bp::kSensitivity, 0xff8fb8ff, "How readily quiet unvoiced noise counts as a breath. Raise it if breaths are missed (no marker)." } }) {
-        addAndMakeVisible(k); sAtt.push_back(std::make_unique<SA>(p.apvts, id, *k)); k->setTooltip(tip);
+        addAndMakeVisible(k); sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *k)); k->setTooltip(tip);
         k->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             k->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);

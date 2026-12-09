@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Seb Audio release packaging (macOS): universal AU + VST3, installer .pkg, manual, zip.
+# Seb Audio release packaging (macOS): universal AU + VST3 (Align: AU only), installer .pkg, manual, zip.
 #
 #   tools/release/package_macos.sh            # ad-hoc signed (works on your own Mac; others must allow it once)
+#   PREBUILT_DIR=dir tools/release/package_macos.sh   # package bundles built elsewhere (the release workflow builds the
+#                                                     # plug-ins in parallel jobs); no build, no tests
 #
 # Optional, for public distribution without Gatekeeper warnings (Apple Developer Program needed):
 #   SIGN_APP="Developer ID Application: Your Name (TEAMID)"
@@ -12,20 +14,27 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$PWD
 VERSION=$(grep -m1 -A3 'PRODUCT_NAME "SebAudio_PEQ"' CMakeLists.txt | sed -n 's/.*VERSION \([0-9.]*\).*/\1/p')
-VERSION=${VERSION:-2.0.0}
+VERSION=${VERSION:-2.2.0}
 BUILD=${BUILD_DIR:-build-dist}
 OUT=$ROOT/dist
 NAME="SebAudio-$VERSION-macOS"
-PLUGINS=(SebAudio_PEQ SebAudio_Ess SebAudio_Calm SebAudio_Bands SebAudio_Ceiling SebAudio_Press SebAudio_Rider SebAudio_Compare SebAudio_CompareSend SebAudio_Hours SebAudio_FixHum SebAudio_FixPlosive SebAudio_FixBreath SebAudio_FixClick SebAudio_FixCrackle SebAudio_FixClip SebAudio_FixNoise SebAudio_Fix)
+PLUGINS=(SebAudio_PEQ SebAudio_Ess SebAudio_Calm SebAudio_Bands SebAudio_Ceiling SebAudio_Press SebAudio_Rider SebAudio_Compare SebAudio_CompareSend SebAudio_Hours SebAudio_FixHum SebAudio_FixPlosive SebAudio_FixBreath SebAudio_FixClick SebAudio_FixCrackle SebAudio_FixClip SebAudio_FixNoise SebAudio_Fix SebAudio_Reveal SebAudio_Align)
+AU_ONLY=" SebAudio_Align "   # ARA 2 on macOS: Audio Unit only
 JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 4)
 
 [[ "$(uname)" == "Darwin" ]] || { echo "macOS only" >&2; exit 1; }
 
-echo "==> Build $VERSION (universal arm64 + x86_64, AU + VST3)"
-cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DPEQ_BUILD_VST3=ON -DPEQ_BUILD_TESTS=${RUN_TESTS:-OFF} \
-      -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
-cmake --build "$BUILD" --config Release -j "$JOBS"
-if [[ "${RUN_TESTS:-OFF}" == "ON" ]]; then (cd "$BUILD" && ctest --output-on-failure); fi
+if [[ -n "${PREBUILT_DIR:-}" ]]; then
+  echo "==> Package prebuilt bundles from $PREBUILT_DIR"
+  SEARCH=$PREBUILT_DIR; ONLY="*"
+else
+  echo "==> Build $VERSION (universal arm64 + x86_64, AU + VST3)"
+  cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DPEQ_BUILD_VST3=ON -DPEQ_BUILD_STANDALONE=OFF -DPEQ_BUILD_TESTS=${RUN_TESTS:-OFF} \
+        -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+  cmake --build "$BUILD" --config Release -j "$JOBS"
+  if [[ "${RUN_TESTS:-OFF}" == "ON" ]]; then (cd "$BUILD" && ctest --output-on-failure); fi
+  SEARCH=$BUILD; ONLY="*Release*"
+fi
 
 rm -rf "$OUT" && mkdir -p "$OUT/stage" "$OUT/pkgs"
 desc() {   # (bash 3.2 compatible: no associative arrays on stock macOS)
@@ -33,7 +42,7 @@ desc() {   # (bash 3.2 compatible: no associative arrays on stock macOS)
     SebAudio_PEQ) echo "24-band dynamic parametric EQ" ;; SebAudio_Ess) echo "De-esser" ;; SebAudio_Calm) echo "Dynamic resonance suppressor" ;;
     SebAudio_Bands) echo "Multiband dynamics" ;; SebAudio_Ceiling) echo "True-peak mastering limiter" ;; SebAudio_Press) echo "Compressor" ;;
     SebAudio_Rider) echo "Automatic vocal leveler" ;; SebAudio_Compare) echo "Reference-track comparison" ;;
-    SebAudio_CompareSend) echo "Send companion for Compare (before/after comparison)" ;; SebAudio_Hours) echo "Project time tracking" ;; SebAudio_FixHum) echo "Fix Hum: tracked 50/60 Hz hum removal" ;; SebAudio_FixPlosive) echo "Fix Plosive: plosive pop removal" ;; SebAudio_FixBreath) echo "Fix Breath: breath control" ;; SebAudio_FixClick) echo "Fix Click: click and mouth-click removal" ;; SebAudio_FixCrackle) echo "Fix Crackle: crackle removal" ;; SebAudio_FixClip) echo "Fix Clip: declipping" ;; SebAudio_FixNoise) echo "Fix Noise: broadband and tonal noise reduction" ;; SebAudio_Fix) echo "Fix: the repair suite - all seven modules as one chain" ;; *) echo "$1" ;;
+    SebAudio_CompareSend) echo "Send companion for Compare (before/after comparison)" ;; SebAudio_Hours) echo "Project time tracking" ;; SebAudio_FixHum) echo "Fix Hum: tracked 50/60 Hz hum removal" ;; SebAudio_FixPlosive) echo "Fix Plosive: plosive pop removal" ;; SebAudio_FixBreath) echo "Fix Breath: breath control" ;; SebAudio_FixClick) echo "Fix Click: click and mouth-click removal" ;; SebAudio_FixCrackle) echo "Fix Crackle: crackle removal" ;; SebAudio_FixClip) echo "Fix Clip: declipping" ;; SebAudio_FixNoise) echo "Fix Noise: broadband and tonal noise reduction" ;; SebAudio_Fix) echo "Fix: the repair suite - all seven modules as one chain" ;; SebAudio_Reveal) echo "Reveal: masking analyzer and unmasking processor" ;; SebAudio_Align) echo "Align: vocal alignment (ARA 2, Audio Unit only)" ;; *) echo "$1" ;;
   esac
 }
 SIGN_ID=${SIGN_APP:--}
@@ -41,11 +50,12 @@ OPTS=(--force --deep --sign "$SIGN_ID")
 [[ "$SIGN_ID" != "-" ]] && OPTS+=(--options runtime --timestamp)
 AU_LINES=""; VST_LINES=""; CHOICES=""; REFS=""
 for p in "${PLUGINS[@]}"; do
-  au=$(find "$BUILD" -type d -name "$p.component" -path "*Release*" | head -1)
-  vst=$(find "$BUILD" -type d -name "$p.vst3" -path "*Release*" | head -1)
-  [[ -n "$au" && -n "$vst" ]] || { echo "missing build output for $p" >&2; exit 1; }
+  au=$(find "$SEARCH" -type d -name "$p.component" -path "$ONLY" | head -1)
+  vst=$(find "$SEARCH" -type d -name "$p.vst3" -path "$ONLY" | head -1)
+  FORMATS="au vst3"; [[ "$AU_ONLY" == *" $p "* ]] && FORMATS="au"
+  [[ -n "$au" && ( -n "$vst" || "$FORMATS" == "au" ) ]] || { echo "missing build output for $p" >&2; exit 1; }
   short=${p#SebAudio_}; lower=$(echo "$short" | tr 'A-Z' 'a-z')
-  for fmt in au vst3; do
+  for fmt in $FORMATS; do
     if [[ $fmt == au ]]; then src=$au; dest=Library/Audio/Plug-Ins/Components; else src=$vst; dest=Library/Audio/Plug-Ins/VST3; fi
     root="$OUT/stage/$fmt-$lower"; mkdir -p "$root/$dest"; cp -R "$src" "$root/$dest/"
     codesign "${OPTS[@]}" "$root/$dest/$(basename "$src")"

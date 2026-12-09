@@ -4,7 +4,7 @@
 // Signal path per style (oversampled rate):
 //   [transient shaper] -> [soft clipper] -> two-stage gain computer (dB) -> sliding minimum + 2 box smoothers (lookahead)
 //   slow stage s: attack = Attack x attackScale, release = Release x releaseScale x (1 + releaseAdapt x activity)
-//   fast stage f: what s does not cover; instant down, recovers with transientMs x (1 + transientAdapt x activity)
+//   fast stage f: what s does not cover; instant down, holds holdMs, recovers with transientMs x (1 + transientAdapt x activity)
 //   gain = min(required, s + f); the lookahead smoothing never lets a sample exceed the ceiling.
 namespace ceiling {
 
@@ -22,19 +22,24 @@ struct StyleTuning {
     double shaperDb;         // transient emphasis before limiting (max dB boost of the attack portion), 0 = off
     double minLookaheadMs;   // the style uses at least this lookahead (Safe: long, smooth gain ramps)
     double activityMs;       // time constant of the activity (sustained-GR) detector
+    double holdMs = 0;       // fast stage holds its reduction this long before recovering (calibrated: no LF waveform following)
 };
 
 inline constexpr int kNumStyles = 8;
-inline constexpr StyleTuning kStyles[kNumStyles] = {
+// calibration tools may compile the engine with a writable table (CEILING_TUNING_TABLE defined as `inline`)
+#ifndef CEILING_TUNING_TABLE
+#define CEILING_TUNING_TABLE inline constexpr
+#endif
+CEILING_TUNING_TABLE StyleTuning kStyles[kNumStyles] = {
     // name          description                                                        atk  rel  adapt slow  trMs trAd clip knee shp  minLA actMs
-    { "Transparent", "Clean, avoids pumping and colouration; pop and rock.",             1.0, 1.0, 1.5, 0.90,  8.0, 1.0, 0.0, 0.0, 0.0, 1.0, 800 },
-    { "Punchy",      "Most audible; pushed hard it gets punchy with some pumping.",      2.0, 0.5, 0.2, 0.75, 25.0, 0.5, 0.0, 0.0, 0.0, 0.5, 400 },
-    { "Dynamic",     "Transient shaping before limiting; for very dynamic material.",    1.0, 1.0, 1.0, 0.75, 10.0, 1.0, 0.0, 0.0, 2.0, 1.0, 600 },
-    { "Allround",    "Balance between loudness and transparency.",                       1.0, 1.0, 1.0, 0.70, 12.0, 0.8, 0.5, 1.0, 0.0, 0.5, 600 },
-    { "Aggressive",  "Near-clipping, loud; metal and EDM.",                              0.5, 0.6, 0.5, 0.40,  4.0, 0.3, 3.0, 1.5, 0.0, 0.1, 300 },
-    { "Modern",      "Default, all-purpose transparent limiting, adaptive release.",    1.0, 1.0, 2.0, 0.85,  6.0, 2.0, 0.0, 0.0, 0.0, 0.5, 700 },
-    { "Bus",         "Not transparent: glue, pump, squash; drum buses and tracks.",      2.5, 1.5, 0.5, 0.80, 40.0, 0.3, 1.0, 2.0, 0.0, 0.5, 300 },
-    { "Safe",        "Avoids distortion at all times rather than maximum loudness.",     1.5, 1.5, 1.0, 1.00, 30.0, 1.0, 0.0, 0.0, 0.0, 5.0, 900 },
+    { "Transparent", "Clean, avoids pumping and colouration; pop and rock.", 0.1174, 0.3137, 2.868, 0.7357, 0.003619, 2.431, 0.0, 0.0, 0.0, 0.9372, 800, 0 },
+    { "Punchy",      "Most audible; pushed hard it gets punchy with some pumping.", 0.3886, 0.6314, 0.4167, 0.9968, 3.251, 0.5008, 0.0, 0.0, 0.0, 0.131, 400, 0 },
+    { "Dynamic",     "Transient shaping before limiting; for very dynamic material.", 31.4, 0.1055, 2.659, 0.4241, 0.6224, 0, 0.9637, 0.4091, 0.09406, 0.09307, 600, 0.2399 },
+    { "Allround",    "Balance between loudness and transparency.", 1.478, 1.365, 1.05, 0.6442, 6.617, 0.6924, 0.5, 1.0, 0.0, 0.695, 600, 12.04 },
+    { "Aggressive",  "Near-clipping, loud; metal and EDM.", 0.9406, 0.9202, 0.2788, 0.3037, 1.245, 0.8895, 3.0, 1.5, 0.0, 5, 300, 6.343 },
+    { "Modern",      "Default, all-purpose transparent limiting, adaptive release.", 0.2185, 1.348, 2.145, 0.6149, 0.4285, 3.185, 0.0, 0.0, 0.0, 0.3506, 473, 12.13 },
+    { "Bus",         "Not transparent: glue, pump, squash; drum buses and tracks.", 0.8737, 0.7671, 0.6136, 0.3, 2.054, 0.5094, 1.0, 2.0, 0.0, 5, 300, 6.111 },
+    { "Safe",        "Avoids distortion at all times rather than maximum loudness.", 0.02377, 4.715, 1.984, 0.6759, 0.1742, 1.302, 0.0, 0.0, 0.0, 4.451, 900, 12.58 },
 };
 
 // final brickwall stage at the host rate (catches resampler overshoot and inter-sample peaks)

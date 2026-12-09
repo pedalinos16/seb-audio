@@ -6,6 +6,8 @@ namespace pp = press::params;
 static const juce::Colour kSignature { 0xff8be37a };   // Press signature colour (design 2)
 
 PressEditor::PressEditor(PressProcessor& p) : AudioProcessorEditor(p), proc(p), headerCtl(p.apvts, p.undo, p.uiState, pp::kBypass, kSignature),
+                                              assist(DynAssistPanel::Host { p.apvts, p.undo, p.uiState, p.assistFifo, p.assistActive, p.currentRate,
+                                                                            peq::assist::DynPlugin::Press, [&p] { return p.getMainBusNumInputChannels(); } }),
                                               knee(p), history(p), scMeter(p), scEq(p) {
     lnf.signature = kSignature;
     setLookAndFeel(&lnf);
@@ -24,15 +26,32 @@ PressEditor::PressEditor(PressProcessor& p) : AudioProcessorEditor(p), proc(p), 
         { pp::kAttack, "ATTACK", 0xff7ee081 }, { pp::kRelease, "RELEASE", 0xff7ee081 }, { pp::kHold, "HOLD", 0xff7ee081 },
         { pp::kLookahead, "LOOKAHEAD", 0xffffb44d }, { pp::kLookaheadMax, "LA MAX", 0xffffb44d }, { pp::kMakeup, "MAKEUP", 0xff4fe0d0 },
         { pp::kMix, "DRY/WET", 0xff4fe0d0 }, { pp::kOut, "OUTPUT", 0xff4fe0d0 }, { pp::kDrive, "DRIVE", 0xffff8a5c }, { pp::kLink, "LINK", 0xffb48cff } };
+    const char* const knobTips[] = {
+        "Level above which the compressor reduces the gain (-60 to 0 dB). Lower = more compression. Upward style: raises the level below it.",
+        "Amount of compression above the threshold: at 4:1, 4 dB more input gives 1 dB more output. inf:1 acts as a limiter.",
+        "Width of the soft transition around the threshold: 0 dB = hard knee, up to 72 dB = very gentle. Some styles set a minimum.",
+        "Maximum gain change in dB: the compressor never reduces (or raises) more than this. Low values give gentle, capped compression.",
+        "How fast the gain reduction sets in (0.005 to 250 ms). Longer lets transients through for more punch, shorter catches peaks.",
+        "How fast the gain recovers after the level drops (5 ms to 2.5 s). Short is lively but can pump, long is smoother.",
+        "Holds the gain reduction for this time (0-500 ms) before the release starts.",
+        "Starts the gain reduction before a transient arrives (0-20 ms), limited to LA MAX. Catches fast peaks more cleanly.",
+        "Maximum lookahead: sets the latency reported to the host. LOOKAHEAD can then be changed smoothly up to this value.",
+        "Gain after the compression to bring the level back up (-36 to +36 dB). Added on top of AUTO GAIN.",
+        "Mix of compressed and dry signal. Below 100 % gives parallel compression.",
+        "Final output level (-36 to +36 dB).",
+        "Amount of saturation for the selected character (0-24 dB). No effect while Character is Off.",
+        "Stereo link of the two detectors: 100 % = same gain reduction on both channels (or mid and side), 0 % = independent." };
     for (auto& [id, nm, col] : ks) {
         LabeledKnob lk; lk.knob = std::make_unique<press::ui::Knob>(); lk.label = std::make_unique<juce::Label>();
         styleCaption(*lk.label, nm, 10.0f); lk.label->setMinimumHorizontalScale(0.7f);
         lk.knob->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             lk.knob->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
-        sAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.apvts, id, *lk.knob));
+        lk.knob->setTooltip(knobTips[knobs.size()]);
+        sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *lk.knob));
         addAndMakeVisible(*lk.knob); addAndMakeVisible(*lk.label); knobs.push_back(std::move(lk));
     }
+    ratioTip = knobs[1].knob->getTooltip(); kneeTip = knobs[2].knob->getTooltip();   // knobs: 0 threshold, 1 ratio, 2 knee, ...
     for (int i : { 0, 1 }) { knobs[size_t(i)].knob->getProperties().set("hero", true); knobs[size_t(i)].knob->setTextBoxStyle(juce::Slider::TextBoxBelow, false, 80, 18);
                              knobs[size_t(i)].knob->setColour(juce::Slider::rotarySliderFillColourId, kSignature); }
     knobs[0].knob->getProperties().set("minText", "-60 dB");
@@ -48,6 +67,15 @@ PressEditor::PressEditor(PressProcessor& p) : AudioProcessorEditor(p), proc(p), 
         bAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.apvts, id, *b)); addAndMakeVisible(b);
     }
     listenB.onColour = kSignature; listenB.setTooltip("Listen to the side chain");
+    style.setTooltip("Compressor style: sets detector, topology, knee and release behaviour. The description of the style is shown below.");
+    character.setTooltip("Analog-style saturation: Tube (even harmonics), Diode (odd harmonics), Bright (high-frequency emphasis). Amount with DRIVE.");
+    oversampling.setTooltip("Oversampling of the gain stage and character (up to 32x): less aliasing from fast gain changes and saturation; costs CPU and latency.");
+    stereo.setTooltip("Stereo mode: Stereo, Mid/Side, Mid or Side only, or Mid > Side / Side > Mid (one part's level controls the other's compression).");
+    scIn.setTooltip("Side chain from the plug-in's own input (normal compression)");
+    scB.setTooltip("External side chain: the compressor reacts to the host's side-chain input, e.g. a kick for ducking");
+    eqB.setTooltip("Show the side-chain EQ: filters only the detector signal, e.g. a low cut so bass does not trigger the compression");
+    autoRelB.setTooltip("Program-dependent release: faster after short percussive peaks, slower on sustained material");
+    autoGainB.setTooltip("Automatic makeup gain: compensates half of the gain reduction a 0 dBFS signal would get (follows threshold, ratio, knee)");
     makeSegmented({ &scIn, &scB }, kSignature);
     scIn.onClick = [this] { auto* q = proc.apvts.getParameter(pp::kSidechain); proc.undo.beginNewTransaction(); q->beginChangeGesture(); q->setValueNotifyingHost(0.0f); q->endChangeGesture(); };
     addAndMakeVisible(scIn);
@@ -57,13 +85,43 @@ PressEditor::PressEditor(PressProcessor& p) : AudioProcessorEditor(p), proc(p), 
     eqB.onClick = [this] { proc.uiState.setProperty("showScEq", eqB.getToggleState(), nullptr); scEq.setVisible(eqB.getToggleState()); history.setVisible(!eqB.getToggleState()); };
     scEq.setVisible(eqB.getToggleState()); history.setVisible(!eqB.getToggleState());
     addAndMakeVisible(eqB);
+    // Mixing Assist: side panel right of the displays (docs/MIX_ASSIST.md, "Dynamics assists")
+    assistB.setClickingTogglesState(true);
+    assistB.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffe8e2a0).withAlpha(0.45f));
+    assistB.setToggleState(bool(p.uiState.getProperty("assistOpen", false)), juce::dontSendNotification);
+    assistB.setTooltip("Mixing Assist: listens to the track and proposes a starting compressor setting for the chosen source (vocal, drums, ...)");
+    assistB.onClick = [this] {
+        const bool on = assistB.getToggleState();
+        proc.uiState.setProperty("assistOpen", on, nullptr); assist.setVisible(on);
+        if (on && getWidth() < 1300) setSize(1300, getHeight()); else resized();
+    };
+    addAndMakeVisible(assistB);
+    addChildComponent(assist); assist.setVisible(assistB.getToggleState());
     setWantsKeyboardFocus(true);
     setResizable(true, true); setResizeLimits(980, 620, 2400, 1500);
-    setSize(std::max(980, int(p.uiState.getProperty("width", 1060))), std::max(620, int(p.uiState.getProperty("height", 680))));
+    setSize(std::max(assistB.getToggleState() ? 1300 : 980, int(p.uiState.getProperty("width", 1060))), std::max(620, int(p.uiState.getProperty("height", 680))));
+    applyStyleLocks(juce::jlimit(0, press::kNumStyles - 1, int(proc.apvts.getRawParameterValue(pp::kStyle)->load())));   // correct from the first frame
     startTimerHz(30);
 }
 
 PressEditor::~PressEditor() { setLookAndFeel(nullptr); }
+
+// Styles with a fixed ratio (today "Vocal") set Ratio and Knee themselves and the engine ignores both knobs
+// (press::withStyleLocks): grey them out and say why in their help text, so nobody turns knobs that do nothing.
+void PressEditor::applyStyleLocks(int st) {
+    const auto& s = press::kStyles[st];
+    const bool locked = s.fixedRatio > 0;
+    if (lockKnown && locked == ratioKneeLocked && (!locked || st == lockedStyle)) return;
+    lockKnown = true; ratioKneeLocked = locked; lockedStyle = st;
+    for (int i : { 1, 2 }) {
+        knobs[size_t(i)].knob->setEnabled(!locked);
+        knobs[size_t(i)].knob->setAlpha(locked ? 0.45f : 1.0f); knobs[size_t(i)].label->setAlpha(locked ? 0.45f : 1.0f);
+    }
+    const juce::String why = juce::String("Locked by the style \"") + s.name + "\": it sets its own ";
+    knobs[1].knob->setTooltip(locked ? why + "Ratio (" + juce::String(s.fixedRatio, 1) + ":1)." : ratioTip);
+    knobs[2].knob->setTooltip(locked ? why + "Knee." : kneeTip);
+    repaint();
+}
 
 void PressEditor::timerCallback() {
     auto& e = proc.engine;
@@ -74,6 +132,7 @@ void PressEditor::timerCallback() {
     if (grM < grHold) { grHold = grM; holdAge = 0; } else if (++holdAge > 60) grHold = std::min(0.0f, grHold + 0.3f);
     const int st = juce::jlimit(0, press::kNumStyles - 1, int(proc.apvts.getRawParameterValue(pp::kStyle)->load()));
     styleDesc.setText(press::kStyles[st].description, juce::dontSendNotification);
+    applyStyleLocks(st);
     scIn.setToggleState(!scB.getToggleState(), juce::dontSendNotification);
     repaint(meterArea);
 }
@@ -121,9 +180,11 @@ void PressEditor::resized() {
         stereoL.setBounds(s.removeFromLeft(46)); s.removeFromLeft(4); stereo.setBounds(s.removeFromLeft(110)); s.removeFromLeft(14);
         scL.setBounds(s.removeFromLeft(70)); s.removeFromLeft(4); scIn.setBounds(s.removeFromLeft(40)); scB.setBounds(s.removeFromLeft(44)); s.removeFromLeft(6);
         eqB.setBounds(s.removeFromLeft(66)); s.removeFromLeft(14);
-        listenL.setBounds(s.removeFromLeft(44)); s.removeFromLeft(4); listenB.setBounds(s.removeFromLeft(26));
+        listenL.setBounds(s.removeFromLeft(44)); s.removeFromLeft(4); listenB.setBounds(s.removeFromLeft(26)); s.removeFromLeft(14);
+        assistB.setBounds(s.removeFromLeft(70));
     }
     r.reduce(10, 8);
+    if (assist.isVisible()) { assist.setBounds(r.removeFromRight(DynAssistPanel::kWidth)); r.removeFromRight(10); }
     auto bottom = r.removeFromBottom(juce::jlimit(200, 240, r.getHeight() * 2 / 5)); r.removeFromBottom(10);
     // display row: knee + side-chain meter | history | meters
     meterPanel = r.removeFromRight(170); r.removeFromRight(10);

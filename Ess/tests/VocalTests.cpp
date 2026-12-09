@@ -48,7 +48,7 @@ TEST_CASE("T12 Single Vocal: sibilant bursts reduced >= 6 dB, voiced parts < 0.5
 TEST_CASE("T13 bright voiced tone: Single Vocal < 1 dB, Allround may reduce", "[vocal]") {
     const double fs = 48000; const int n = int(fs * 1.5);
     const auto x = esssig::brightVoiced(fs, n);
-    EssParams p; p.mode = DetectMode::SingleVocal; p.thresholdDb = -40; p.rangeDb = 12; p.hpHz = 4500;
+    EssParams p; p.mode = DetectMode::SingleVocal; p.thresholdDb = -46; p.rangeDb = 12; p.hpHz = 4500;   // acts like -40
     const auto outV = run(fs, p, Stereo{x, x});
     p.mode = DetectMode::Allround;
     const auto outA = run(fs, p, Stereo{x, x});
@@ -104,7 +104,7 @@ TEST_CASE("E2 spectral mode: only the sibilant's bins are reduced", "[spectral]"
     // add a constant 'air' partial at 14 kHz and a 3 kHz partial (both must survive the de-essing)
     for (int i = 0; i < n; ++i) s.x[size_t(i)] += 0.02 * std::sin(2 * kPi * 14000 * i / fs) + 0.02 * std::sin(2 * kPi * 3000 * i / fs);
     auto measure = [&](Processing proc, double& sib, double& air) {
-        EssParams p; p.mode = DetectMode::SingleVocal; p.thresholdDb = -40; p.rangeDb = 12; p.hpHz = 4500; p.processing = proc;
+        EssParams p; p.mode = DetectMode::SingleVocal; p.thresholdDb = -46; p.rangeDb = 12; p.hpHz = 4500; p.processing = proc;   // acts like -40 (threshold law)
         const auto out = run(fs, p, Stereo{s.x, s.x});
         EssEngine probe; probe.prepare(fs, 256, 2); const int lat = probe.latencyFor(p);
         // burst segments: total level change and the 14 kHz partial (correlation) inside them
@@ -150,7 +150,7 @@ TEST_CASE("E3 learn suggests detection band and threshold", "[learn]") {
 TEST_CASE("E6 statistics: one event per sibilant", "[stats]") {
     const double fs = 48000;
     const auto s = esssig::vowelWithSibilants(fs);   // 6 bursts
-    EssParams p; p.mode = DetectMode::SingleVocal; p.thresholdDb = -40; p.rangeDb = 12; p.hpHz = 4500;
+    EssParams p; p.mode = DetectMode::SingleVocal; p.thresholdDb = -46; p.rangeDb = 12; p.hpHz = 4500;   // acts like -40
     EssEngine e; e.prepare(fs, 256, 2); e.setParams(p);
     auto L = s.x, R = s.x; const int n = int(L.size()); int framesWithEvent = 0; float maxEv = 0; ess::DisplayFrame f;
     for (int st = 0; st < n; st += 256) {

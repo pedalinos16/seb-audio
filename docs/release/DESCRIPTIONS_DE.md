@@ -8,10 +8,10 @@ Seb Audio: zehn präzise Plug-ins für Mix und Mastering plus die Reparatur-Suit
 
 Mit 102 Werks-Presets für Vocals, Drums, Gitarre, Bass, Keys, Mix-Bus und Mastering.
 
-Audio Unit und VST3 · macOS 11+ · Apple Silicon und Intel.
+Audio Unit und VST3 · macOS 11+ · Apple Silicon und Intel. VST3 · Windows 10 (1809+) / 11 · x64.
 
 ## Die einzelnen Plug-ins
-**PEQ – Dynamischer EQ.** 24 Bänder mit analog-genauen Kurven, Flanken bis 96 dB/Okt., Stereo/Mid/Side pro Band und Dynamik auf jedem Band. Wahlweise Zero Latency, Natural Phase oder Linear Phase. Band-Solo und ein Echtzeit-Analyzer (vorher/nachher/Sidechain) machen Problemfrequenzen schnell hörbar.
+**Equal – Dynamischer EQ.** 24 Bänder mit analog-genauen Kurven, Flanken bis 96 dB/Okt., Stereo/Mid/Side pro Band und Dynamik auf jedem Band. Wahlweise Zero Latency, Natural Phase oder Linear Phase. Band-Solo und ein Echtzeit-Analyzer (vorher/nachher/Sidechain) machen Problemfrequenzen schnell hörbar.
 
 **Ess – De-Esser.** Erkennt Zischlaute an ihrem Charakter, nicht nur am Pegel – Vokale und helle Stimmen bleiben unberührt. Wide Band, Split Band oder spektrale Bearbeitung, getrennte Stärke für S- und SCH-Laute, Auto-Threshold, Learn und ein laufendes Display, das jeden reduzierten Zischlaut beschriftet.
 
@@ -23,7 +23,7 @@ Audio Unit und VST3 · macOS 11+ · Apple Silicon und Intel.
 
 **Press – Kompressor.** Vierzehn Charaktere von clean über Opto und Vari-Mu bis Pumping, dazu Tube-, Diode- und Bright-Sättigung. Lookahead, Hold, Auto Release, sechs Stereo-Modi und ein Sidechain-EQ mit sechs Bändern inklusive Brickwall-Filtern. Kennlinie und Pegelverlauf zeigen genau, was passiert.
 
-**Rider – Gesangspegel-Automatik.** Fährt die Gesangsspur wie ein Toningenieur am Fader. Zielpegel einstellen, Rider über die Sidechain der Musik folgen lassen und die Bewegungen direkt als Automation in die DAW schreiben – oder jederzeit von Hand eingreifen.
+**Ride – Gesangspegel-Automatik.** Fährt die Gesangsspur wie ein Toningenieur am Fader. Zielpegel einstellen, Ride über die Sidechain der Musik folgen lassen und die Bewegungen direkt als Automation in die DAW schreiben – oder jederzeit von Hand eingreifen.
 
 **Hours – Projektzeit-Erfassung.** Weiß, wie lange du wirklich an einem Song gearbeitet hast: zählt, solange die DAW vorne ist und du arbeitest (oder sie abspielt), pausiert von selbst, wenn du Pause machst, teilt die Zeit in Aufgaben wie Recording, Editing und Mixing, zeigt Kosten nach Stundensatz und Budget und exportiert CSV oder einen druckbaren Bericht. Ein Sicherheits-Log sorgt dafür, dass auch Zeit nach dem letzten Speichern nie verloren geht – und es braucht keine CPU.
 

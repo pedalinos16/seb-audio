@@ -9,9 +9,9 @@ other plug-ins by the top-level `./build.sh`; release packages (AU + VST3) by `t
 1. Put **Compare** on the master bus after your metering, before any speaker / headphone correction.
 2. Drop up to **12** reference files onto the waveform (or click "+ Add reference tracks"). WAV / AIFF / FLAC; MP3 / M4A
    through the macOS decoder. Files are resampled to the session rate; changing the session rate reloads them.
-3. **ORIGINAL / REFERENCE** (or the left-arrow key) switches with a 20 ms crossfade. The reference plays while Logic plays.
-4. **FREE**: click the waveform to jump, drag to create loops (snapped to Logic's tempo grid), click inside a loop to (de)activate
-   it, drag its edges, x deletes. **MIRROR**: the reference follows Logic's position (for other versions of the same song).
+3. **ORIGINAL / REFERENCE** (or the left-arrow key) switches with a 20 ms crossfade. The reference plays while the host plays.
+4. **FREE**: click the waveform to jump, drag to create loops (snapped to the host's tempo grid), click inside a loop to (de)activate
+   it, drag its edges, x deletes. **MIRROR**: the reference follows the host's play position (for other versions of the same song).
 5. **LEVEL MATCH** (on by default): Match to Original / Match to Quietest / All to −14 LUFS, single or all tracks. Gains show on
    the slider; moving the slider by hand turns matching off (double-click = 0 dB). Turn it off before bouncing with the last
    two modes — they change the original's level.

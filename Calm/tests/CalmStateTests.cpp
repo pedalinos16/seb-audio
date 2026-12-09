@@ -3,6 +3,8 @@
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include "../Source/CalmProcessor.h"
+#include "gui/DynAssistPanel.h"
+#include <juce_audio_formats/juce_audio_formats.h>
 
 static void setP(CalmProcessor& p, const juce::String& id, float v) { auto* q = p.apvts.getParameter(id); q->setValueNotifyingHost(q->convertTo0to1(v)); }
 static float getP(CalmProcessor& p, const juce::String& id) { auto* q = p.apvts.getParameter(id); return q->convertFrom0to1(q->getValue()); }
@@ -64,6 +66,58 @@ TEST_CASE("Calm editor renders (snapshot)", "[gui]") {
     if (auto* path = std::getenv("CALM_SNAPSHOT")) {
         juce::File f(path); f.deleteFile(); juce::FileOutputStream os(f); juce::PNGImageFormat().writeImageToStream(img, os);
     }
+}
+
+TEST_CASE("Calm Mixing Assist: a node goes onto a free depth band, the user's bands stay", "[gui][assist]") {
+    juce::ScopedJuceInitialiser_GUI init;
+    CalmProcessor a; a.prepareToPlay(48000, 512);
+    namespace cp = calm::params;
+    setP(a, cp::bandId(2, "on"), 1.0f); setP(a, cp::bandId(2, "freq"), 700.0f); setP(a, cp::bandId(2, "sens"), 3.0f);   // the user's band 3
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(200);   // the values reach the value tree (and the undo manager) from a timer
+    a.undo.beginNewTransaction();
+    peq::ui::DynAssistPanel panel(peq::ui::DynAssistPanel::Host { a.apvts, a.undo, a.uiState, a.assistFifo, a.assistActive, a.currentRate,
+                                                                  peq::assist::DynPlugin::Calm, [] { return 2; } });
+    panel.setBounds(0, 0, peq::ui::DynAssistPanel::kWidth, 700);
+    // a +9 dB, Q 8 resonance at 2.56 kHz (between two semitones: in sung material a peak on a semitone may be a note)
+    std::vector<float> x; double b0 = 0, b1 = 0, b2 = 0, z1 = 0, z2 = 0; juce::Random rng(4);
+    const double A = std::pow(10.0, 9.0 / 40.0), w = 2 * juce::MathConstants<double>::pi * 2560.0 / 48000.0, al = std::sin(w) / 16.0, a0 = 1 + al / A;
+    const double c0 = (1 + al * A) / a0, c1 = -2 * std::cos(w) / a0, c2 = (1 - al * A) / a0, d1 = c1, d2 = (1 - al / A) / a0;
+    std::vector<float> src;   // CALM_ASSIST_AUDIO: a real recording (48 kHz) for the manual's screenshot, else pink noise
+    if (auto* path = std::getenv("CALM_ASSIST_AUDIO")) {
+        juce::AudioFormatManager fm; fm.registerBasicFormats(); std::unique_ptr<juce::AudioFormatReader> rd(fm.createReaderFor(juce::File(path)));
+        REQUIRE(rd != nullptr);
+        juce::AudioBuffer<float> all(int(rd->numChannels), int(rd->lengthInSamples)); rd->read(&all, 0, all.getNumSamples(), 0, true, true);
+        src.assign(all.getReadPointer(0), all.getReadPointer(0) + all.getNumSamples());
+    } else
+        for (int i = 0; i < 16 * 48000; ++i) {
+            const double wn = rng.nextFloat() * 2 - 1;
+            b0 = 0.99765 * b0 + wn * 0.0990460; b1 = 0.96300 * b1 + wn * 0.2965164; b2 = 0.57000 * b2 + wn * 1.0526913;
+            src.push_back(float(0.05 * (b0 + b1 + b2 + wn * 0.1848)));
+        }
+    for (float v : src) {
+        const double y = c0 * v + z1; z1 = c1 * v - d1 * y + z2; z2 = c2 * v - d2 * y;
+        x.push_back(float(y)); x.push_back(float(y));
+    }
+    panel.learnFromForTest(x.data(), int(x.size() / 2), 48000.0);
+    REQUIRE(panel.numProposals() >= 1);
+    if (auto* path = std::getenv("CALM_ASSIST_SNAPSHOT")) {   // the panel with the proposals (docs/v2/calm_assist.png)
+        juce::File f(path); f.deleteFile(); juce::FileOutputStream os(f);
+        juce::PNGImageFormat().writeImageToStream(panel.createComponentSnapshot(panel.getLocalBounds(), true, 1.0f), os);
+    }
+    a.undo.beginNewTransaction(); panel.applyAllForTest();
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+    CHECK(getP(a, cp::bandId(2, "on")) > 0.5f);                       // the user's band is untouched
+    CHECK(std::abs(getP(a, cp::bandId(2, "freq")) - 700.0f) < 2.0f);
+    CHECK(std::abs(getP(a, cp::bandId(2, "sens")) - 3.0f) < 0.05f);
+    int atRes = -1;
+    for (int b = 3; b < calm::kNumWeightBands; ++b)
+        if (getP(a, cp::bandId(b, "on")) > 0.5f && std::abs(std::log2(getP(a, cp::bandId(b, "freq")) / 2560.0f)) < 1.0f / 12.0f) atRes = b;
+    REQUIRE(atRes >= 3);                                               // a free band (4 ... 8) carries the node
+    CHECK(getP(a, cp::bandId(atRes, "sens")) >= 2.0f); CHECK(getP(a, cp::bandId(atRes, "sens")) <= 8.0f);
+    a.undo.undo();                                                     // one undo step takes all nodes back
+    juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
+    CHECK(getP(a, cp::bandId(atRes, "on")) < 0.5f);
+    CHECK(getP(a, cp::bandId(2, "on")) > 0.5f);
 }
 
 TEST_CASE("Factory presets: valid ids and ranges, apply and reset", "[presets]") {

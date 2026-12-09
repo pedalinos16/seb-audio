@@ -7,7 +7,7 @@ body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-seri
 h1 { font-size: 26pt; margin: 0 0 4px; letter-spacing: .02em; }
 h2 { font-size: 17pt; margin: 0 0 2px; page-break-before: always; padding-top: 4px; }
 h2 .sig { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:8px; vertical-align: 2px; }
-h3 { font-size: 12pt; margin: 18px 0 4px; }
+h3 { font-size: 12pt; margin: 18px 0 4px; break-after: avoid; page-break-after: avoid; }
 p.tag { color: var(--muted); margin: 0 0 12px; font-size: 11pt; }
 img.shot { width: 100%; border-radius: 8px; border: 1px solid #c9ced8; margin: 6px 0 10px; }
 table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.5pt; page-break-inside: auto; }
@@ -29,17 +29,19 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <section class="cover">
   <div class="brand">SEB AUDIO</div>
   <h1>User Manual</h1>
-  <div class="by">Version 2.0</div>
-  <p>Ten plug-ins for mixing, mastering and studio work plus the repair suite Fix (seven modules, each as its own plug-in and all together in one), in Audio Unit and VST3 format for macOS.</p>
+  <div class="by">Version 2.2</div>
+  <p>Twelve plug-ins for mixing, mastering, vocal production and studio work plus the repair suite Fix (seven modules, each as its own plug-in and all together in one), in Audio Unit and VST3 format for macOS (Align: Audio Unit) and VST3 format for Windows (x64).</p>
   <div class="grid">
-    <div><b>PEQ</b>24-band dynamic parametric EQ</div>
+    <div><b>Equal</b>24-band dynamic parametric EQ</div>
     <div><b>Ess</b>De-esser with spectral processing</div>
     <div><b>Calm</b>Dynamic resonance suppressor</div>
     <div><b>Bands</b>Multiband dynamics, up to 6 free bands</div>
     <div><b>Ceiling</b>True-peak mastering limiter with loudness metering</div>
     <div><b>Press</b>Compressor with 14 styles and side-chain EQ</div>
-    <div><b>Rider</b>Automatic vocal leveler with automation write</div>
+    <div><b>Ride</b>Automatic vocal leveler with automation write</div>
     <div><b>Compare + CompareSend</b>Reference-track comparison</div>
+    <div><b>Reveal</b>Masking analyzer and unmasking processor</div>
+    <div><b>Align</b>Vocal alignment to a guide (ARA 2)</div>
     <div><b>Hours</b>Project time tracking</div>
     <div><b>Fix</b>The repair suite: all seven Fix modules as one chain</div>
     <div><b>Fix Hum</b>Tracked 50/60 Hz hum removal (repair suite “Fix”)</div>
@@ -55,34 +57,45 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <h2 style="page-break-before: always">Contents</h2>
 <ol class="toc">
   <li>Getting started (installation, common controls)</li>
-  <li>PEQ – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
-  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Rider – Vocal leveler</li><li>Compare – Reference comparison</li><li>Hours – Project time</li><li>Fix – The repair suite</li><li>Fix Hum – Hum removal</li><li>Fix Plosive – Pop removal</li><li>Fix Breath – Breath control</li><li>Fix Click – Click removal</li><li>Fix Crackle – Crackle removal</li><li>Fix Clip – Declipping</li><li>Fix Noise – Noise reduction</li>
+  <li>Equal – Dynamic EQ</li><li>Ess – De-esser</li><li>Calm – Resonance suppressor</li><li>Bands – Multiband dynamics</li>
+  <li>Ceiling – Limiter</li><li>Press – Compressor</li><li>Ride – Vocal leveler</li><li>Compare – Reference comparison</li><li>Reveal – Masking analyzer</li><li>Align – Vocal alignment</li><li>Hours – Project time</li><li>Fix – The repair suite</li><li>Fix Hum – Hum removal</li><li>Fix Plosive – Pop removal</li><li>Fix Breath – Breath control</li><li>Fix Click – Click removal</li><li>Fix Crackle – Crackle removal</li><li>Fix Clip – Declipping</li><li>Fix Noise – Noise reduction</li>
   <li>Factory presets</li><li>Technical data &amp; support</li>
 </ol>
 
-<h3>Installation</h3>
+<h3>Installation on macOS</h3>
 <ul>
-  <li>Open <b>SebAudio-2.0.0-macOS.pkg</b> and follow the installer. On the <b>Installation Type</b> page you choose the formats (Audio Unit and/or VST3) and, inside each, which plug-ins to install.</li>
+  <li>Open <b>SebAudio-2.2.0-macOS.pkg</b> and follow the installer. On the <b>Installation Type</b> page you choose the formats (Audio Unit and/or VST3) and, inside each, which plug-ins to install.</li>
   <li>Audio Units go to <code>/Library/Audio/Plug-Ins/Components</code>, VST3 to <code>/Library/Audio/Plug-Ins/VST3</code>.</li>
   <li>Restart your DAW. In Logic Pro the plug-ins appear under <b>Audio Units → Seb Audio</b>. If they do not show up: Logic Pro → Settings → Plug-in Manager → “Reset &amp; Rescan Selection”.</li>
   <li>Manual installation: copy the bundles from the folder “Plug-ins (manual install)” into the folders above.</li>
   <li>Requirements: macOS 11 or later, Apple Silicon or Intel, a 64-bit AU or VST3 host.</li>
 </ul>
+<h3>Installation on Windows</h3>
+<ul>
+  <li>Run <b>SebAudio-2.2.0-Windows-Setup.exe</b> and follow the installer. On the <b>Select Components</b> page you choose which plug-ins to install.</li>
+  <li>The plug-ins are VST3 and go to <code>C:\Program Files\Common Files\VST3</code>; the manual is linked in the Start menu under “Seb Audio”.</li>
+  <li>Restart your DAW and let it rescan its VST3 plug-ins.</li>
+  <li>The installer is not code-signed yet: if SmartScreen shows “Windows protected your PC”, click <b>More info → Run anyway</b>.</li>
+  <li>Manual installation: copy the <code>.vst3</code> folders from “Plug-ins (manual install)\VST3” into the folder above.</li>
+  <li>Requirements: Windows 10 (version 1809 or later) or Windows 11, 64-bit (x64), a 64-bit VST3 host.</li>
+</ul>
 
 <h3>Controls shared by all plug-ins</h3>
 <table>
 <tr><th>Control</th><th>Function</th></tr>
-<tr><td>Header</td><td>Plug-in name in its signature colour; on the right <b>Undo</b>, <b>Redo</b>, <b>A / B / COPY</b> and <b>Bypass</b> (power symbol, red = bypassed).</td></tr>
+<tr><td>Header</td><td>Plug-in name in its signature colour; on the right the preset menu, <b>?</b> (help texts), <b>Undo</b>, <b>Redo</b>, <b>A / B / COPY</b> and <b>Bypass</b> (power symbol, red = bypassed).</td></tr>
 <tr><td>Presets</td><td>Menu left of Undo: factory presets grouped by Vocal, Drums, Guitar, Bass, Keys, Mix Bus, Master and more. They also appear in your DAW's preset menu (Logic: “Factory” presets). <b>Default</b> resets every parameter. Presets are starting points – adjust threshold and gain to your material.</td></tr>
 <tr><td>A / B / COPY</td><td>Two complete settings. Click A or B to switch, COPY copies the current settings to the other slot.</td></tr>
-<tr><td>Knobs</td><td>Drag up/down. <b>Double-click</b> to type a value. <kbd>Alt</kbd>/<kbd>Option</kbd>-click resets to the default.</td></tr>
+<tr><td>Knobs</td><td>Drag up/down; <kbd>Shift</kbd>+drag = fine adjustment; mouse wheel = small steps. <b>Double-click</b> to type a value. <kbd>Alt</kbd>/<kbd>Option</kbd>-click resets to the default. Sliders without a value field (e.g. gain bars) also reset on double-click.</td></tr>
+<tr><td>Help (<b>?</b>)</td><td>Rest the mouse about 1.5 s on any control: a short help text appears next to the pointer (it never covers the control itself). The <b>?</b> button in the header switches the help texts off or on – for all Seb Audio plug-ins at once.</td></tr>
+<tr><td>Undo / Redo keys</td><td><kbd>Cmd</kbd>+<kbd>Z</kbd> / <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> (Windows: <kbd>Ctrl</kbd>) while the plug-in window has the keyboard focus. Equal and the Fix plug-ins leave the keyboard to the host (so the space bar etc. keep working); use the header buttons there.</td></tr>
 <tr><td>Status bar</td><td>Global settings (oversampling, processing mode, output, …) and the latency reported to the host.</td></tr>
 <tr><td>Window size</td><td>Drag the bottom-right corner; the size is saved with the session.</td></tr>
 <tr><td>Automation</td><td>Every parameter can be automated. Latency is always reported to the host for delay compensation.</td></tr>
 </table>
 
-<!-- ================================================================== PEQ -->
-<h2><span class="sig" style="background:#4fc3f7"></span>PEQ – Dynamic EQ</h2>
+<!-- ================================================================== Equal -->
+<h2><span class="sig" style="background:#4fc3f7"></span>Equal – Dynamic EQ</h2>
 <p class="tag">24-band parametric equalizer with analog-matched curves, dynamic bands, three phase modes and a real-time analyzer.</p>
 <img class="shot" src="../v2/peq.png">
 <h3>Working in the display</h3>
@@ -97,7 +110,9 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>-click and hold</td><td>Solos the band while held (you hear only the frequency range it acts on).</td></tr>
 <tr><td>Right-click a dot</td><td>Menu: type, slope, stereo placement, enable, delete.</td></tr>
 <tr><td>Click a band curve</td><td>Selects that band.</td></tr>
+<tr><td>Hover a dot or a band curve</td><td>A floating card shows the band number, type, frequency, gain (with the current dynamic change) and Q, with an <b>S</b> (solo) and an <b>ON</b> button. It stays for a moment, so you can move the mouse onto its buttons.</td></tr>
 </table>
+<p>Right of the display: <b>IN</b> / <b>OUT</b> level meters (peak, with peak hold; the number above each meter is the held peak in dBFS and turns red from −0.1 dBFS).</p>
 <h3>Band panel</h3>
 <table>
 <tr><th>Control</th><th>Range</th><th>Function</th></tr>
@@ -123,6 +138,17 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Output</td><td>Output gain ±36 dB.</td></tr>
 </table>
 <div class="note">Tip: Linear Phase “High” or “Max” gives the most accurate low end. Dynamic bands react fastest in Zero Latency and Natural Phase.</div>
+<h3>Mixing Assist</h3>
+<p>A starting point for the EQ of one track. <b>ASSIST</b> in the status bar opens a panel to the right of the display.</p>
+<img class="shot" src="../v2/peq_assist.png">
+<ol>
+  <li>Choose what is on the track: Lead Vocal (male / female), Backing Vocals, Speech / Podcast, Acoustic Guitar, Electric Guitar, Bass, Kick, Snare, Drum Overheads, Piano, Synth Pad or Full Mix.</li>
+  <li>Start playback and click <b>LEARN</b>. Equal listens to about 12 seconds of the track's input (before the EQ); silence is skipped. Click again (<b>STOP</b>) to finish early.</li>
+  <li>Up to six proposals appear, each with a short reason (e.g. “A narrow peak at 3.1 kHz stands 6 dB above its surroundings: it tends to sound sharp”). In the display they are shown as dashed, numbered bands.</li>
+  <li><b>ADD</b> turns a proposal into a normal band, <b>ADD ALL</b> adds all; both can be undone. Then fine-tune by ear.</li>
+</ol>
+<p>What it looks for: a low cut below the lowest sung note (or below the useful range of the instrument), narrow resonances that are present all the time (in a sung melody, peaks on the notes and their harmonics are the music and are left alone), and broad regions that are much louder or quieter than usual for the chosen source – muddy (150–450 Hz), boxy (450–1100 Hz), harsh or lacking presence (2–5 kHz), sibilant or fizzy (5–10 kHz) and a missing or exaggerated top end. The amounts are moderate (narrow cuts at most 6 dB, broad ones at most 5 dB, on a full mix 4 dB). Changing the source type re-evaluates the same recording instantly. If the sound is very different from the chosen type, the panel asks whether the type is right.</p>
+<div class="note">The Mixing Assist works with fixed rules on the measured spectrum – no machine learning, nothing leaves your computer. The proposals are deliberately moderate starting points, not a finished EQ: always trust your ears and the context of the mix. Single loud S sounds are better handled with a de-esser (Ess).</div>
 
 <!-- ================================================================== Ess -->
 <h2><span class="sig" style="background:#c58bff"></span>Ess – De-esser</h2>
@@ -154,7 +180,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <p class="tag">Finds harsh, ringing resonances in real time and reduces only them – frequency by frequency, moment by moment.</p>
 <img class="shot" src="../v2/calm.png">
 <h3>Display</h3>
-<p>Grey: input spectrum. <b>Mint</b>, hanging from the centre line: the current reduction. White curve: the depth curve, which sets how strongly each frequency range is treated – drag its six nodes (up = more, down = less; wheel = width). <kbd>Alt</kbd>-click a node to hear what that band removes. Grey notches are frozen resonances. The info box shows harshness, average and maximum cut and a suggestion.</p>
+<p>Grey: input spectrum. <b>Mint</b>, hanging from the centre line: the current reduction. White curve: the depth curve, which sets how strongly each frequency range is treated – drag its six nodes (up = more, down = less; wheel = width). <kbd>Alt</kbd>-click a node to hear what that band removes (LISTEN; Alt-click again to stop). Double-click a node to switch it off or on; double-click an empty spot to add a band there (bell; low / high cut near the ends). <kbd>Shift</kbd>+drag = fine. Right-click a node for type, slope and listen. Grey notches are frozen resonances. The info box shows harshness, average and maximum cut and a suggestion.</p>
 <h3>Controls</h3>
 <table>
 <tr><th>Control</th><th>Range</th><th>Function</th></tr>
@@ -167,13 +193,24 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>STEREO, LINK, FOCUS</td><td>L/R or M/S; 0–100 %; ±100 %</td><td>Channel mode, how much channels share their reduction, emphasis on one channel.</td></tr>
 <tr><td>TILT</td><td>±100 %</td><td>Detail, attack and release can differ between low and high frequencies.</td></tr>
 <tr><td>MAX CUT · WET TRIM</td><td>0–40 dB · ±24 dB</td><td>Limits the deepest cut; level of the processed signal.</td></tr>
-<tr><td>LEARN</td><td>–</td><td>Listens 10 s and places the depth-curve nodes on the resonances found.</td></tr>
+<tr><td>ASSIST</td><td>–</td><td>Opens the Mixing Assist (below).</td></tr>
 <tr><td>FREEZE / CLEAR</td><td>–</td><td>Turns constant resonances into fixed notches; the dynamic part then handles the rest.</td></tr>
 <tr><td>Delta · AUTO GAIN</td><td>–</td><td>Hear only what is removed · compensate the level lost (max ±12 dB) for fair comparisons.</td></tr>
 <tr><td>Side chain In / Ext</td><td>–</td><td>Detection from the host's side-chain input.</td></tr>
 <tr><td>Resolution · Quality · Phase</td><td>Low/Normal/High · Normal/High/Ultra · Minimum/Linear</td><td>Frequency resolution (latency 21–85 ms at 48 kHz), processing quality, phase behaviour.</td></tr>
 <tr><td>LOW LATENCY</td><td>–</td><td>Zero latency for tracking; slightly less precise in the low end.</td></tr>
 </table>
+<div style="overflow:hidden; break-inside:avoid">
+<h3>Mixing Assist</h3>
+<p>Proposes nodes for the depth curve where something rings or sticks out. <b>ASSIST</b> opens a panel next to the display; the window widens if needed.</p>
+<img class="shot" src="../v2/calm_assist.png" style="width:190px; float:right; margin-left:16px">
+<ol>
+  <li>Choose what is on the track (lead vocal, backing vocals, speech, guitars, keys, pad, overheads, full mix).</li>
+  <li>Click <b>LEARN</b> while the track plays: about 15 seconds of the input are analysed (silence is skipped; <b>STOP</b> finishes early).</li>
+  <li>Each proposal names what was found and why. <b>ADD</b> puts one node on a <i>free</i> depth band (3–8) – your own nodes stay as they are; <b>ADD ALL</b> adds the rest. Each can be undone in one step.</li>
+</ol>
+<div class="note">It uses the same analysis as Equal's assist: narrow peaks that ring through the whole passage, and ranges that are muddy, boxy, harsh or sibilant compared with a typical recording of the chosen source. Sung or played notes are not treated as resonances. A finding becomes more depth (2–8 dB) at that frequency, so Calm reduces it only while it sticks out – instead of a static EQ cut. Fixed rules, no machine learning; trust your ears.</div>
+</div>
 
 <!-- ================================================================== Bands -->
 <h2><span class="sig" style="background:#ffa94d"></span>Bands – Multiband dynamics</h2>
@@ -185,8 +222,9 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Double-click empty area</td><td>Creates a band.</td></tr>
 <tr><td>Drag a band sideways</td><td>Moves it; drag its edges to change the width (snaps to neighbours).</td></tr>
 <tr><td>Drag up / down</td><td>Threshold (the glowing line; the small marker shows the detected level).</td></tr>
-<tr><td>Mouse wheel · <kbd>Cmd</kbd>+wheel</td><td>Range · ratio. <kbd>Shift</kbd> = fine.</td></tr>
+<tr><td>Mouse wheel · <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+wheel</td><td>Range · ratio. <kbd>Shift</kbd> = fine.</td></tr>
 <tr><td>Double-click a band · right-click</td><td>Band bypass · band menu. <kbd>Delete</kbd> removes the selected band.</td></tr>
+<tr><td>Hover a band</td><td>A floating card next to its threshold handle shows the band, mode, frequency range, threshold, ratio, range and the current gain change (red while it cuts), with <b>S</b> (solo), <b>M</b> (mute) and <b>BYP</b> (bypass) buttons. It stays for a moment so you can reach the buttons.</td></tr>
 </table>
 <h3>Band panel</h3>
 <table>
@@ -203,6 +241,18 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 </table>
 <h3>Status bar</h3>
 <p><b>Processing</b>: Dynamic Phase (default, zero latency, signal untouched where no gain change happens) · Linear Phase (no phase shift, 2560 samples latency at 48 kHz) · Minimum Phase (crossover based, zero latency). <b>Oversampling</b> Off/2×/4×. <b>Analyzer</b> Off/Pre/Post/Pre+Post and FREEZE.</p>
+
+<div style="overflow:hidden; break-inside:avoid">
+<h3>Mixing Assist</h3>
+<p>Proposes a band split for the track. <b>ASSIST</b> in the status bar opens a panel to the right of the display; the window widens if needed.</p>
+<img class="shot" src="../v2/bands_assist.png" style="width:190px; float:right; margin-left:16px">
+<ol>
+  <li>Choose what is on the track: Full mix, Drum bus, Vocal, Bass, Guitar or Keys / Synth.</li>
+  <li>Click <b>LEARN</b> while the track plays: about 15 seconds of the input are analysed (silence is skipped; <b>STOP</b> finishes early from 4 seconds on).</li>
+  <li>The proposals appear with a short reason. <b>ADD</b> applies one proposal, <b>ADD ALL</b> the rest; each can be undone in one step.</li>
+</ol>
+<div class="note">It looks at how strongly each frequency range sounds compared with the whole signal over time and sets up to two bands where a range <i>jumps out</i> of that balance now and then – for example boomy low notes, harsh or sibilant bursts. Single drum hits and quiet dips do not count. The settings are gentle (ratio 1.8–3:1, about 1–3 dB off the loud moments only), so the band does not change the tone of the track the rest of the time. The overall level swing of a song is not touched; use Press for that. Bands 1–5 are set; other bands stay as they are, and a proposal over an already active band overlaps it. Fixed rules on simple level statistics – no machine learning, nothing leaves your computer. The values are starting points: trust your ears.</div>
+</div>
 
 <!-- ================================================================== Ceiling -->
 <h2><span class="sig" style="background:#ff6b81"></span>Ceiling – Limiter</h2>
@@ -225,6 +275,18 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 </table>
 <div class="note">Typical streaming master: Style “Modern”, TRUE PEAK on, Output Level −1.0 dB, raise GAIN until the integrated loudness reaches your target.</div>
 
+<div style="overflow:hidden; break-inside:avoid">
+<h3>Mixing Assist</h3>
+<p>Proposes gain, ceiling and style for a destination. <b>ASSIST</b> in the status bar opens a panel to the right of the display; the window widens if needed.</p>
+<img class="shot" src="../v2/ceiling_assist.png" style="width:190px; float:right; margin-left:16px">
+<ol>
+  <li>Choose where the master is going: Streaming (-14 LUFS), Loud master (-10), Club / EDM (-8), CD / 16 bit (-11), Broadcast (-23) or Keep dynamics (-16).</li>
+  <li>Click <b>LEARN</b> while the track plays: about 15 seconds of the input are analysed (silence is skipped; <b>STOP</b> finishes early from 4 seconds on).</li>
+  <li>The proposals appear with a short reason. <b>ADD</b> applies one proposal, <b>ADD ALL</b> the rest; each can be undone in one step.</li>
+</ol>
+<div class="note">It measures the integrated loudness (ITU-R BS.1770) and true peak of the input and proposes the gain that reaches the target, the matching ceiling, a style that suits the amount of limiting (the reason names how many dB the peaks lose; if that would be too much, the gain is capped and the loudness actually reached is stated), true-peak limiting with oversampling and, for 16 bit, dither. Fixed rules on simple level statistics – no machine learning, nothing leaves your computer. The values are starting points: trust your ears.</div>
+</div>
+
 <!-- ================================================================== Press -->
 <h2><span class="sig" style="background:#8be37a"></span>Press – Compressor</h2>
 <p class="tag">Versatile compressor with 14 characters, lookahead, saturation and a fully featured side-chain EQ.</p>
@@ -246,13 +308,25 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Oversampling</td><td>Off–32×</td><td>Status bar.</td></tr>
 </table>
 
-<!-- ================================================================== Rider -->
-<h2><span class="sig" style="background:#ffd25e"></span>Rider – Vocal leveler</h2>
+<div style="overflow:hidden; break-inside:avoid">
+<h3>Mixing Assist</h3>
+<p>Proposes a compressor setting for the track. <b>ASSIST</b> in the status bar opens a panel to the right of the display; the window widens if needed.</p>
+<img class="shot" src="../v2/press_assist.png" style="width:190px; float:right; margin-left:16px">
+<ol>
+  <li>Choose what is on the track: Lead Vocal, Backing Vocals, Speech / Podcast, Acoustic or Electric Guitar, Bass, Drums (bus), Piano / Keys, Synth / Pad or Full Mix / Bus.</li>
+  <li>Click <b>LEARN</b> while the track plays: about 15 seconds of the input are analysed (silence is skipped; <b>STOP</b> finishes early from 4 seconds on).</li>
+  <li>The proposals appear with a short reason. <b>ADD</b> applies one proposal, <b>ADD ALL</b> the rest; each can be undone in one step.</li>
+</ol>
+<div class="note">It measures how loud the loud passages are and how much the level varies, then proposes a style, a threshold that takes about 2–5 dB off the loud passages with a suitable ratio and knee, attack and release that follow how percussive the material is, and Auto Gain. Material that is already even gets no proposal. Fixed rules on simple level statistics – no machine learning, nothing leaves your computer. The values are starting points: trust your ears.</div>
+</div>
+
+<!-- ================================================================== Ride -->
+<h2><span class="sig" style="background:#ffd25e"></span>Ride – Vocal leveler</h2>
 <p class="tag">Rides the vocal level like an engineer on the fader – live, or written to your host's automation.</p>
 <img class="shot" src="../v2/rider.png">
 <h3>Quick start</h3>
 <ol>
-<li>Insert Rider on the vocal track. Optional: send the instrumental bus to Rider's side-chain input (“music”).</li>
+<li>Insert Ride on the vocal track. Optional: send the instrumental bus to Ride's side-chain input (“music”).</li>
 <li>Set <b>VOCAL SENS</b> so the “vocal” LED lights on words, not on breaths or spill.</li>
 <li>Set <b>TARGET</b> to the level the vocal should sit at, then <b>MUSIC SENS</b> (how much the vocal follows the music).</li>
 <li>Limit the fader with <b>RANGE MIN / MAX</b>; choose <b>SLOW</b> or <b>FAST</b>.</li>
@@ -260,9 +334,9 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <h3>Controls</h3>
 <table>
 <tr><th>Control</th><th>Range</th><th>Function</th></tr>
-<tr><td>MODE</td><td>Off / Write / Read</td><td><b>Off</b>: rides live. <b>Write</b>: arm the track for automation write and play – the ride is recorded on the “Rider Fader” lane. <b>Read</b>: the fader follows that automation (edit it in your host).</td></tr>
+<tr><td>MODE</td><td>Off / Write / Read</td><td><b>Off</b>: rides live. <b>Write</b>: arm the track for automation write and play – the ride is recorded on the “Ride Fader” lane. <b>Read</b>: the fader follows that automation (edit it in your host).</td></tr>
 <tr><td>SPEED</td><td>Slow / Fast</td><td>Detection and riding speed.</td></tr>
-<tr><td>Rider fader</td><td>±24 dB</td><td>Shows the ride; grab it to override by hand – riding resumes on release. Double-click = 0 dB. The glowing area is the allowed range.</td></tr>
+<tr><td>Ride fader</td><td>±24 dB</td><td>Shows the ride; grab it to override by hand – riding resumes on release. Double-click = 0 dB. The glowing area is the allowed range.</td></tr>
 <tr><td>TARGET</td><td>−42…0 dB</td><td>Desired vocal level.</td></tr>
 <tr><td>VOCAL SENS · MUSIC SENS</td><td>±12 dB each</td><td>When the vocal counts as present · how strongly the target follows the music.</td></tr>
 <tr><td>RANGE MIN · MAX</td><td>−24…0 dB · 0…+24 dB</td><td>Maximum cut and boost.</td></tr>
@@ -287,22 +361,118 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>LEVEL MATCH</td><td>Match to Original / Match to Quietest / All to −14 LUFS, for the selected or all tracks. Moving the gain slider by hand turns matching off (double-click = 0 dB). Turn it off before bouncing with the last two modes – they change the original's level.</td></tr>
 <tr><td>TRACK ALIGN</td><td>Automatically finds where your original sits inside a reference that is another version of the same song (play the original for a few seconds first), or set the offset by hand (+ MIX to hear both).</td></tr>
 <tr><td>Meters</td><td>Peak (or dBTP) on the left, integrated or short-term LUFS on the right – original (blue) and reference (orange). RESET clears them.</td></tr>
-<tr><td>Analysis display</td><td>White <b>level line</b>: how to EQ your original to reach the reference's tonal balance (above 0 dB = boost). Blue shape: <b>stereo width</b> per frequency. <b>Punch dots</b>: how compressed each octave is compared to the reference. Hover for values, <kbd>Cmd</kbd>-click to freeze the line, click to <b>solo</b> a frequency range.</td></tr>
+<tr><td>Analysis display</td><td>White <b>level line</b>: how to EQ your original to reach the reference's tonal balance (above 0 dB = boost). Blue shape: <b>stereo width</b> per frequency. <b>Punch dots</b>: how compressed each octave is compared to the reference. Hover for values, <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click to freeze the line, click to <b>solo</b> a frequency range.</td></tr>
 <tr><td>Gear · COMPACT</td><td>Settings (refresh time 3 s / 10 s / integrated, EQ difference view, …) · compact window.</td></tr>
 </table>
 <h3>CompareSend</h3>
 <p>Put <b>CompareSend</b> <i>before</i> a plug-in chain and Compare <i>after</i> it: the “REFERENCE SEND” tab then compares before vs. after, with level match, alignment, meters and analysis – ideal to check whether your processing really improves the sound at equal loudness.</p>
 
+<!-- ================================================================== Reveal -->
+<h2><span class="sig" style="background:#ff8ad8"></span>Reveal – Masking analyzer</h2>
+<p class="tag">Shows which track covers which – computed with an auditory model, not by overlaying spectra – and lowers the masker only where and while it masks.</p>
+<img class="shot" src="../v2/reveal.png">
+<h3>Quick start</h3>
+<ol>
+<li><b>Cut Masker</b> (default): insert Reveal on the track that covers the other (e.g. guitars) and send the track that should come through (e.g. the lead vocal) to Reveal's side-chain input. <b>Lift Target</b>: Reveal on the vocal, the guitars in the side chain.</li>
+<li>Play the song. The status line above the graph says in plain words what Reveal does right now (e.g. “Lowers Guitars only where and while it masks Lead Vocal, 600 Hz – 3.2 kHz, at most −9 dB”) or why it does nothing.</li>
+<li>Set <b>AMOUNT</b> and <b>SENSITIVITY</b>; listen with <b>Listen → Delta</b> to hear only what Reveal takes away.</li>
+</ol>
+<p>Reveal only changes the track it sits on. Without a signal in the side chain it passes the audio unchanged.</p>
+<h3>Display</h3>
+<table>
+<tr><th>Element</th><th>Function</th></tr>
+<tr><td>Main view</td><td>Excitation patterns of the target (pink) and the masker (orange), the target's masked threshold (dashed) and the masked regions (red dots: masked now and regularly). Lower lane: loudness loss of the target per band (bars = average over 2 s, line = recent peak).</td></tr>
+<tr><td>Heatmap</td><td>Loudness loss of the target over the last 6 s (time × frequency).</td></tr>
+<tr><td>Loudness</td><td>Target loudness alone and in the mix (sone, phon), loss in %, masker loudness, levels.</td></tr>
+<tr><td>Axis · Stereo</td><td>Frequency axis ERB, Bark or Hz · analysis of Mono, Left / Right (each channel one ear) or Mid / Side; Auto follows the listening profile.</td></tr>
+</table>
+<h3>Listening level</h3>
+<table>
+<tr><th>Control</th><th>Function</th></tr>
+<tr><td>MONITORS / HEADPHONES</td><td>Listening profile: outer-ear transfer and stereo default.</td></tr>
+<tr><td>Level</td><td><b>Auto: Quiet / Normal / Loud</b> (default Normal): the mix is assumed at 70 / 80 / 90 phon, Reveal finds the calibration itself. <b>Manual</b>: level of a full-scale sine at the listening position (40–130 dB SPL), one value per profile.</td></tr>
+<tr><td>CALIBRATE…</td><td>Assistant: Reveal plays pink noise at −20 dBFS RMS; type the level you measure at the listening position with an SPL meter or a phone app.</td></tr>
+<tr><td>PSYCHOACOUSTIC / LEVEL</td><td>Level-dependent auditory model (default) or a calibration-free model that only looks at spectral overlap.</td></tr>
+</table>
+<p>All listening settings are shared by the instances of a group.</p>
+<h3>Unmask</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>CUT MASKER / LIFT TARGET</td><td>–</td><td>Lower the track Reveal sits on where it masks the side chain, or lift it where the side chain masks it.</td></tr>
+<tr><td>AMOUNT</td><td>0–100 %</td><td>At 100 %: 1 dB of change per dB of loudness loss.</td></tr>
+<tr><td>SENSITIVITY</td><td>0–100 %</td><td>How much loss is needed before Reveal acts (threshold = (100 % − sensitivity) × 12 dB of loss).</td></tr>
+<tr><td>ATTACK · RELEASE</td><td>1–200 ms · 10–2000 ms</td><td>How fast the change follows the masking.</td></tr>
+<tr><td>MAX CUT · MAX LIFT</td><td>0–24 dB · 0–12 dB</td><td>Largest change (the one not used by the mode is greyed out).</td></tr>
+<tr><td>LOW · HIGH</td><td>20 Hz–20 kHz</td><td>Frequency range Reveal may work in.</td></tr>
+<tr><td>MIX · OUTPUT</td><td>0–100 % · ±24 dB</td><td>Dry / wet and output level.</td></tr>
+<tr><td>Apply</td><td>Stereo / Mid / Side</td><td>Which part of the signal is changed.</td></tr>
+<tr><td>Processing</td><td>Low Latency / Linear Phase</td><td>Low Latency: 0 samples, dynamic minimum-phase bells. Linear Phase: 2048 samples at 44.1 / 48 kHz, reported to the host.</td></tr>
+<tr><td>Listen</td><td>Off / Delta / Target / Masker</td><td>Hear what is taken away, only the masked parts of the target, or only the masking parts of the masker.</td></tr>
+</table>
+<p>The curve on the right shows the live gain change per band.</p>
+<h3>Several tracks: the session view</h3>
+<img class="shot" src="../v2/reveal_session.png">
+<ul>
+<li>Insert Reveal on every track you want to look at. In the header choose <b>TRACK</b> (only sends its analysis, minimal CPU) or <b>ANALYZER</b> (full view). Instances with the same <b>Group</b> name (status bar) see each other; <b>Offset</b> corrects a delay between tracks.</li>
+<li><b>Track</b> (status bar): name and <b>priority</b> of the track – Auto (from the name), Lead, Normal or Background. A lead vocal covering the keys is intended; the keys covering the lead vocal is a conflict.</li>
+<li><b>SESSION</b> (status bar) shows all tracks of the group, the selected target with its masked threshold from all others, the loss lane and heatmap of the selected pair, the <b>matrix</b> “who masks whom” (click a cell to select the pair) and the <b>conflict list</b>.</li>
+<li>Each conflict has a verdict (STRONG / AUDIBLE / SLIGHT), a suggestion (“lower Guitars at 1.2–4.7 kHz by about 6 dB, only while Lead Vocal is masked”), the state of the masker's side chain (OK / missing / silent / wrong track) and a button <b>LOWER &lt;track&gt;</b>. LOWER sets the Unmask controls of the Reveal <i>on the masking track</i> (Cut Masker, the range, Max Cut, Amount 70 %, Sensitivity 50 %) – exactly as if you turned its knobs. It is audible only when the target is routed into that Reveal's side chain.</li>
+<li><b>What LOWER changed:</b> the last line of each row shows live what the Reveal on the masking track does (e.g. “−3.2 dB right now”, or “no side chain, changes nothing”) and its range and Max Cut. Open the Reveal window on that track to fine-tune the knobs; its status line says that LOWER set them. <b>UNDO LOWER</b> – in the row or in that window – puts the settings back to what they were before.</li>
+<li><b>Tracks that mask each other</b> (e.g. drums and bass, both Normal): only one direction is listed – the stronger one – and the row says that they mask each other. Lowering one of the two is enough.</li>
+</ul>
+
+<!-- ================================================================== Align -->
+<h2><span class="sig" style="background:#e86bd8"></span>Align – Vocal alignment</h2>
+<p class="tag">Aligns doubles, backing vocals and ADR to a guide recording – in time, and optionally in pitch and level – without manual editing.</p>
+<img class="shot" src="../v2/align.png">
+<h3>In the DAW (ARA 2)</h3>
+<ol>
+<li>Insert Align on the guide track and set it to <b>GUIDE</b> (tracks with “guide” in the name start as guide).</li>
+<li>Insert Align on every dub track (<b>DUB</b>); optionally choose the guide track under <b>ALIGN TO GUIDE TRACK</b>.</li>
+<li>Each dub region is aligned to the guide regions it overlaps, in the background, and then plays back aligned; until then it plays unchanged. Moving regions, editing the guide, changing the tempo or a setting re-aligns automatically. Settings are saved with the project.</li>
+</ol>
+<p>Align is an ARA 2 plug-in: on macOS an Audio Unit, on Windows a VST3. Hosts without ARA: see <b>Transfer</b> below.</p>
+<h3>Transfer (hosts without ARA)</h3>
+<p>For hosts without ARA – or hosts that run plug-ins outside their own process, where ARA is not available. Insert Align on the guide track and on each dub track: the first instance becomes the <b>GUIDE</b>, every further one a <b>DUB</b> (switch with GUIDE / DUB). Then just play the song – every instance records what the host plays through it, at its position in the song, in any order and in as many passes as you like; passages not played yet are hatched in the display. When you stop, the guide track shows its recording and every dub track aligns itself to it; from then on the dub track plays aligned. After editing a region, play that passage once: only that passage is aligned again, the rest keeps playing aligned meanwhile.</p>
+<ul>
+<li>The guide window lists the dub tracks and their state. Its knobs are greyed out: every dub track aligns with its own settings. With several guide tracks, a dub chooses its guide under <b>ALIGN TO GUIDE TRACK</b>.</li>
+<li><b>EXPORT / DRAG ALIGNED</b> – click: save the aligned dub as a WAV file; drag: drop it into the arrangement. It starts at the project start – place it there, then the original region and the plug-in on that track can go.</li>
+<li>If a dub ends up shifted by an even, constant amount, Align points at a plug-in with latency before it: Align belongs in the first insert slot.</li>
+<li><b>CLEAR RECORDING</b> makes a track start over.</li>
+</ul>
+<p>Recordings cover the first 10 minutes from the project start (memory is only used for the passages that were played); they are kept as 24-bit WAV files in the application-data folder (<code>SebAudio/Align/transfer</code>, removed after 30 days) and restored when the project is opened.</p>
+<h3>Display</h3>
+<table>
+<tr><th>Element</th><th>Function</th></tr>
+<tr><td>Level lane</td><td>Guide (orange) and dub (pink); <b>SHOW DUB BEFORE / AFTER</b> switches between the unaligned and the aligned dub. <b>FIT</b> shows the whole file.</td></tr>
+<tr><td>Shift lane</td><td>How far the dub is moved at every moment (ms). Solid line: the shift actually played – flat parts are the untouched original, a step is a short splice; dashed: the computed target. <b>Sync points</b>: double-click adds or removes one, drag it up or down to set the shift at that moment; the alignment passes exactly through every point and fades out 400 ms beyond the first and last one.</td></tr>
+<tr><td>Pitch lane</td><td>With pitch alignment on: pitch of guide and dub on a note scale.</td></tr>
+</table>
+<h3>Controls</h3>
+<table>
+<tr><th>Control</th><th>Range</th><th>Function</th></tr>
+<tr><td>FLEXIBILITY</td><td>0–100 %</td><td>Loose = only large timing errors are corrected, tight = close alignment.</td></tr>
+<tr><td>MAX SHIFT</td><td>10–1000 ms</td><td>No point of the dub moves further than this.</td></tr>
+<tr><td>TRANSIENT PROTECT</td><td>0–100 %</td><td>Consonant onsets keep their shape; the stretching goes into vowels and sustained notes.</td></tr>
+<tr><td>PITCH ALIGNMENT</td><td>Off / Contour / Notes</td><td><b>Contour</b>: note pitch and vibrato follow the guide. <b>Notes</b>: the note pitch follows, the dub keeps its own vibrato. Formants are kept.</td></tr>
+<tr><td>AMOUNT</td><td>0–100 %</td><td>How far the pitch is moved towards the guide.</td></tr>
+<tr><td>LEVEL MATCH</td><td>0–100 %</td><td>The dub follows the guide's loudness contour.</td></tr>
+<tr><td>MONITOR</td><td>Guide / Dub / Aligned / Guide + Aligned</td><td>What you hear; Bypass in the header = the unaligned dub.</td></tr>
+<tr><td>VOLUME</td><td>−60…+6 dB</td><td>Monitor level.</td></tr>
+</table>
+<h3>Standalone app</h3>
+<p>The Align app works on files: <b>LOAD GUIDE</b>, <b>ADD DUBS</b> (WAV, AIFF, FLAC; or drop files), <b>PROCESS</b> aligns all new dubs in the background (<b>CANCEL</b> any time), <b>EXPORT</b> / <b>EXPORT ALL</b> writes <code>&lt;dub&gt;_aligned.wav</code> (24-bit or 32-bit float, guide length; <b>EXPORT FORMAT</b> in the status bar). A changed setting marks finished dubs “settings changed – press Process”.</p>
+
 <h2>Factory presets</h2>
 <p class="tag">102 presets across seven plug-ins. Choose them from the menu in the plug-in header or from your DAW's preset menu.</p>
 <table><tr><th>Plug-in</th><th>Presets</th></tr>
-<tr><td>PEQ</td><td><b>Vocal</b>: Clean Lead, Warm Lead, Air & Presence, Dynamic De-Box, Backing Vocals, Podcast / Speech<br><b>Drums</b>: Kick Punch, Snare Body & Crack, Toms, Overheads, Drum Bus<br><b>Guitar</b>: Acoustic, Electric Rhythm, Electric Lead<br><b>Bass</b>: Electric Bass, Synth Bass<br><b>Keys</b>: Piano, Pad Clean-Up<br><b>Mix Bus</b>: Gentle Smile<br><b>Master</b>: Low Cut & Air, Linear Phase Tone<br><b>Utility</b>: Mono Bass (Side Low Cut)</td></tr>
+<tr><td>Equal</td><td><b>Vocal</b>: Clean Lead, Warm Lead, Air & Presence, Dynamic De-Box, Backing Vocals, Podcast / Speech<br><b>Drums</b>: Kick Punch, Snare Body & Crack, Toms, Overheads, Drum Bus<br><b>Guitar</b>: Acoustic, Electric Rhythm, Electric Lead<br><b>Bass</b>: Electric Bass, Synth Bass<br><b>Keys</b>: Piano, Pad Clean-Up<br><b>Mix Bus</b>: Gentle Smile<br><b>Master</b>: Low Cut & Air, Linear Phase Tone<br><b>Utility</b>: Mono Bass (Side Low Cut)</td></tr>
 <tr><td>Ess</td><td><b>Vocal</b>: Female Lead, Male Lead, Gentle (Spectral), Strong, S & SH, Rap, Backing Vocals, Dynamic Performance (Auto)<br><b>Speech</b>: Podcast<br><b>Drums</b>: Hi-Hats & Cymbals<br><b>Guitar</b>: Acoustic Strings<br><b>Mix Bus</b>: Smooth Highs<br><b>Master</b>: Subtle De-Harsh</td></tr>
 <tr><td>Calm</td><td><b>Vocal</b>: Smooth, Harsh Fix, Rap / Aggressive, Sibilance & Air<br><b>Drums</b>: Drum Bus, Overheads & Cymbals, Snare Ring<br><b>Guitar</b>: Acoustic, Electric Fizz<br><b>Bass</b>: Mud Control<br><b>Keys</b>: Piano<br><b>Mix Bus</b>: Gentle<br><b>Master</b>: Transparent</td></tr>
 <tr><td>Bands</td><td><b>Vocal</b>: Mud & Harsh Control, Proximity Control, Multiband De-Ess<br><b>Drums</b>: Drum Bus Glue, Kick Tighten, Snare Ring Tamer, Room Upward<br><b>Bass</b>: Even Low End<br><b>Guitar</b>: Acoustic Boom, Electric Harshness<br><b>Mix Bus</b>: Gentle 3-Band<br><b>Master</b>: Transparent 4-Band<br><b>Utility</b>: Tame Side Lows, Low Rumble Gate</td></tr>
 <tr><td>Ceiling</td><td><b>Master</b>: Streaming (-1 dBTP), Transparent, Loud Pop / Rock, EDM / Club, Dynamic / Acoustic, Punchy Hip-Hop, CD 16-bit Final, Broadcast Safe<br><b>Drums</b>: Drum Bus Glue, Transient Catcher<br><b>Bass</b>: Even Bass<br><b>Vocal</b>: Peak Safety</td></tr>
 <tr><td>Press</td><td><b>Vocal</b>: Lead Pop, Smooth Leveler, Aggressive Rap, Warm Tube, Parallel Thickener<br><b>Drums</b>: Kick Punch, Snare Snap, Drum Bus Glue, Room Crush, Parallel Smash<br><b>Bass</b>: Even Bass, Punchy Bass<br><b>Guitar</b>: Acoustic, Electric Sustain<br><b>Keys</b>: Piano Gentle<br><b>Mix Bus</b>: Glue 2:1<br><b>Master</b>: Transparent, Vari-Mu Warmth<br><b>FX</b>: Sidechain Pump, Upward Detail</td></tr>
-<tr><td>Rider</td><td><b>Vocal</b>: Pop Lead, Ballad, Rap / Fast, Rock / Dense Mix, Backing Vocals, Gentle Touch-Up<br><b>Speech</b>: Podcast, Voice-Over</td></tr>
+<tr><td>Ride</td><td><b>Vocal</b>: Pop Lead, Ballad, Rap / Fast, Rock / Dense Mix, Backing Vocals, Gentle Touch-Up<br><b>Speech</b>: Podcast, Voice-Over</td></tr>
 </table>
 
 <!-- ================================================================== Hours -->
@@ -315,7 +485,7 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <li>No input for the <b>idle time</b> (status bar, default 3 min) or another app in front → it stops by itself (LED amber). <b>COUNT IN BACKGROUND</b> keeps counting while you work in another app.</li>
 <li><b>PAUSE</b> stops counting completely. <b>−5 MIN / +5 MIN</b> correct the time of the current task (shown in pink in the log).</li>
 <li>Computer sleep never counts. If the track is duplicated, only one Hours instance per project counts.</li>
-<li><b>Safety log:</b> every 30 s Hours also writes its data to <code>~/Library/Application Support/Seb Audio/Hours</code>. If you close a project without saving, the time is restored the next time you open it.</li>
+<li><b>Safety log:</b> every 30 s Hours also writes its data to <code>~/Library/Application Support/Seb Audio/Hours</code> (Windows: <code>%APPDATA%\Seb Audio\Hours</code>). If you close a project without saving, the time is restored the next time you open it.</li>
 </ul>
 <h3>Controls</h3>
 <table>
@@ -503,18 +673,18 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <h2>Technical data &amp; support</h2>
 <table>
 <tr><th>Item</th><th>Details</th></tr>
-<tr><td>Formats</td><td>Audio Unit (AUv2) and VST3, 64-bit, universal binary (Apple Silicon + Intel)</td></tr>
-<tr><td>System</td><td>macOS 11 or later</td></tr>
+<tr><td>Formats</td><td>macOS: Audio Unit (AUv2) and VST3, 64-bit, universal binary (Apple Silicon + Intel); Align: Audio Unit with ARA 2. Windows: VST3, 64-bit (x64); Align: VST3 with ARA 2</td></tr>
+<tr><td>System</td><td>macOS 11 or later; Windows 10 (version 1809 or later) or Windows 11</td></tr>
 <tr><td>Sample rates</td><td>44.1–192 kHz</td></tr>
-<tr><td>Channels</td><td>Mono and stereo; side-chain input on PEQ, Ess, Calm, Bands, Press, Rider and Compare</td></tr>
-<tr><td>Latency</td><td>Reported to the host in every mode; zero-latency modes available in PEQ, Ess, Calm, Bands, Press, Rider and Fix Hum</td></tr>
+<tr><td>Channels</td><td>Mono and stereo; side-chain input on Equal, Ess, Calm, Bands, Press, Ride, Compare and Reveal</td></tr>
+<tr><td>Latency</td><td>Reported to the host in every mode; zero-latency modes available in Equal, Ess, Calm, Bands, Press, Ride, Reveal and Fix Hum</td></tr>
 <tr><td>Precision</td><td>64-bit internal processing; settings and window size are stored with the session</td></tr>
 </table>
 <h3>Plug-in IDs (manufacturer “Seb Audio”, code SbAu)</h3>
 <table>
 <tr><th>Plug-in</th><th>AU subtype</th><th>Plug-in</th><th>AU subtype</th></tr>
-<tr><td>PEQ</td><td>Peq1</td><td>Press</td><td>Prs1</td></tr>
-<tr><td>Ess</td><td>Ess1</td><td>Rider</td><td>Rdr1</td></tr>
+<tr><td>Equal</td><td>Peq1</td><td>Press</td><td>Prs1</td></tr>
+<tr><td>Ess</td><td>Ess1</td><td>Ride</td><td>Rdr1</td></tr>
 <tr><td>Calm</td><td>Clm1</td><td>Compare</td><td>Cmp1</td></tr>
 <tr><td>Bands</td><td>Bnd1</td><td>CompareSend</td><td>CmpS</td></tr>
 <tr><td>Ceiling</td><td>Cei1</td><td>Hours</td><td>Hrs1</td></tr>
@@ -522,13 +692,15 @@ kbd { font-family: inherit; font-size: 9pt; border: 1px solid #c9ced8; border-ra
 <tr><td>Fix Breath</td><td>FxBr</td><td>Fix Click</td><td>FxCk</td></tr>
 <tr><td>Fix Crackle</td><td>FxCr</td><td>Fix Clip</td><td>FxCl</td></tr>
 <tr><td>Fix Noise</td><td>FxNs</td><td>Fix (suite)</td><td>FxSu</td></tr>
+<tr><td>Reveal</td><td>Rvl1</td><td>Align</td><td>Aln1</td></tr>
 </table>
 <h3>Troubleshooting</h3>
 <ul>
-<li><b>Plug-ins do not appear:</b> restart the DAW; in Logic use Plug-in Manager → “Reset &amp; Rescan Selection”.</li>
+<li><b>Plug-ins do not appear:</b> restart the DAW; in Logic use Plug-in Manager → “Reset &amp; Rescan Selection”; on Windows let the DAW rescan its VST3 folder.</li>
 <li><b>macOS blocks the installer:</b> right-click the .pkg → Open, or System Settings → Privacy &amp; Security → “Open Anyway”.</li>
-<li><b>High CPU:</b> lower oversampling, Linear-Phase resolution (PEQ) or Quality (Calm).</li>
+<li><b>Windows SmartScreen warns about the installer:</b> “More info” → “Run anyway” (the installer is not code-signed yet).</li>
+<li><b>High CPU:</b> lower oversampling, Linear-Phase resolution (Equal) or Quality (Calm).</li>
 </ul>
-<p>Uninstall: delete the bundles starting with “SebAudio_” from <code>/Library/Audio/Plug-Ins/Components</code> and <code>/Library/Audio/Plug-Ins/VST3</code>.</p>
+<p>Uninstall on macOS: delete the bundles starting with “SebAudio_” from <code>/Library/Audio/Plug-Ins/Components</code> and <code>/Library/Audio/Plug-Ins/VST3</code>. On Windows: Settings → Apps → Installed apps → “Seb Audio” → Uninstall.</p>
 <p style="margin-top:30px;color:#5b6472">© 2026 Seb Audio · Made by Sebastian Pedalino · built with Claude by Anthropic. Speech in the Ess screenshot: LibriSpeech (CC BY 4.0). VST is a registered trademark of Steinberg Media Technologies GmbH. Audio Units and Logic Pro are trademarks of Apple Inc. All other trademarks belong to their respective owners.</p>
 </body></html>

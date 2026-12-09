@@ -26,7 +26,7 @@ void strokeGlow(juce::Graphics&, const juce::Path&, juce::Colour, float width);
 // Vertical LED meter: segmented, dim unlit segments, peak-hold tick; fromTop = gain-reduction style.
 void drawLedMeter(juce::Graphics&, juce::Rectangle<float> area, float db, float peakDb, float minDb, bool fromTop = false, juce::Colour lit = colours::accent);
 // Small icons (drawn): undo / redo arrows, power, headphones.
-enum class Icon { Undo, Redo, Power, Headphones, Gear };
+enum class Icon { Undo, Redo, Power, Headphones, Gear, Help };
 void drawIcon(juce::Graphics&, Icon, juce::Rectangle<float>, juce::Colour);
 
 // Icon button in the design-2 style.
@@ -46,21 +46,59 @@ void styleCaption(juce::Label&, const juce::String& text, float size = 11.0f);
 // Segmented group: joins the buttons visually (connected edges) and gives them the signature on-colour.
 void makeSegmented(std::initializer_list<juce::TextButton*>, juce::Colour on);
 
-// Right-hand header controls shared by all plugins: Undo · Redo · A · B · COPY · Bypass (last).
+// ---------------------------------------------------------------- hover help (all Seb Audio plug-ins)
+// Help texts are the components' tooltips. They appear after the mouse rests ~1.5 s on a control, as a small
+// bubble beside the pointer (never over the control itself). One switch for all plug-ins, stored in the user's
+// settings file ("Seb Audio/Settings"), toggled with the "?" button in the header.
+namespace help {
+bool enabled();
+void setEnabled(bool);
+}
+class HelpTooltipWindow : public juce::TooltipWindow {
+public:
+    static constexpr int kDelayMs = 1500;
+    explicit HelpTooltipWindow(juce::Component* parent) : juce::TooltipWindow(parent, kDelayMs) {}
+    juce::String getTipFor(juce::Component&) override;   // knob tips get the shared "double-click / Shift" line
+};
+
+// ---------------------------------------------------------------- uniform knob behaviour (all plug-ins)
+// The house rules (docs/DESIGN.md): double-click = type a value, Alt+click = default; added here:
+// Shift+drag = fine adjustment, mouse wheel on. Use attachKnob() instead of a plain SliderAttachment;
+// polishKnob() for sliders attached another way (defaultValue is used when there is no parameter).
+// Alt+click = default works through the slider's reset value; a slider with a value box must then type on double-click
+// itself (the plug-ins' Knob classes and ValueSlider do). A plain juce::Slider with a value box keeps the reset off
+// (double-click types a value there via a mouse listener), so Alt+click cannot work on it: use ValueSlider.
+void polishKnob(juce::Slider&, const juce::RangedAudioParameter*, double defaultValue = 0.0);
+class ValueSlider : public juce::Slider {   // a plain slider for value-box controls: double-click types, Alt+click resets
+public:
+    using juce::Slider::Slider;
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (getTextBoxPosition() != NoTextBox && isTextBoxEditable()) showTextBox(); else juce::Slider::mouseDoubleClick(e);
+    }
+};
+std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attachKnob(juce::AudioProcessorValueTreeState&, const juce::String& paramId, juce::Slider&);
+
+// Right-hand header controls shared by all plugins: Help · Undo · Redo · A · B · COPY · Bypass (last).
+// They also own the editor's hover-help window (created when the controls are added to the editor).
 // A/B keeps two parameter snapshots; the active slot is stored in uiState "abSlot".
-class HeaderControls : public juce::Component, private juce::Timer {
+class HeaderControls : public juce::Component, private juce::Timer, private juce::KeyListener {
 public:
     HeaderControls(juce::AudioProcessorValueTreeState&, juce::UndoManager&, juce::ValueTree uiState, const juce::String& bypassId, juce::Colour signature, bool withAB = true);
+    ~HeaderControls() override;
     void resized() override;
-    int preferredWidth() const { return (withAB ? 252 : 116) + (bank ? 186 : 0); }
+    int preferredWidth() const { return (withAB ? 252 : 116) + 36 + (bank ? 186 : 0); }
     // factory preset menu left of Undo (categories "Vocal: ..." become sub-menus)
     void setPresets(sa::PresetBank& b, juce::AudioProcessor& p);
     std::function<void()> onStateReplaced;   // called after an A/B switch
 private:
     void timerCallback() override;
+    void parentHierarchyChanged() override;
+    bool keyPressed(const juce::KeyPress&, juce::Component*) override;   // Cmd+Z / Cmd+Shift+Z in every editor
+    juce::Component::SafePointer<juce::Component> keyHost;
     void switchAB(int to);
     juce::AudioProcessorValueTreeState& st; juce::UndoManager& um; juce::ValueTree ui; bool withAB;
-    IconButton undoB { "Undo", Icon::Undo }, redoB { "Redo", Icon::Redo }, bypassB { "Bypass", Icon::Power };
+    IconButton undoB { "Undo", Icon::Undo }, redoB { "Redo", Icon::Redo }, bypassB { "Bypass", Icon::Power }, helpB { "Help", Icon::Help };
+    std::unique_ptr<HelpTooltipWindow> tips;
     juce::TextButton aB { "A" }, bB { "B" }, copyB { "COPY" };
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassAtt;
     juce::ValueTree slots[2]; int active = 0;
@@ -79,6 +117,8 @@ public:
     juce::Font getTextButtonFont(juce::TextButton&, int h) override;
     juce::Font getComboBoxFont(juce::ComboBox&) override;
     juce::Font getLabelFont(juce::Label&) override;
+    juce::Rectangle<int> getTooltipBounds(const juce::String&, juce::Point<int> screenPos, juce::Rectangle<int> parentArea) override;
+    void drawTooltip(juce::Graphics&, const juce::String&, int w, int h) override;
     // hero knobs: slider.getProperties().set("hero", true); optional "minText" / "maxText" end labels
     juce::Colour signature { colours::accent };
 };

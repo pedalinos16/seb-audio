@@ -84,6 +84,7 @@ private:
     peq::TruePeak4x tpDet[kMaxCh];
     DelayLine aDelay[kMaxCh];
     Brickwall wall[kMaxCh];
+    int fastHold[kMaxCh]{};
     double slow[kMaxCh]{}, fast[kMaxCh]{}, activity = 0, shFast[kMaxCh]{}, shSlow[kMaxCh]{}, shG[kMaxCh]{}, sus[kMaxCh]{};
     // final safety stage (host rate)
     peq::TruePeak4x tpOut[kMaxCh];

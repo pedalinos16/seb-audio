@@ -35,7 +35,7 @@ void EqEngine::applyMode() noexcept {
     for (auto& b : bands) b.reset();
     for (int c = 0; c < 2; ++c) { up1[c].reset(); dn1[c].reset(); up2[c].reset(); dn2[c].reset(); fu1[c].reset(); fu2[c].reset(); fd1[c].reset(); fd2[c].reset(); }
     natural.reset();
-    if (mode == PhaseMode::Linear && (resChanged || !linear.ready() || linear.resolution() != lpRes)) { linear.configure(lpRes); designedVersion = 0xffffffffu; }
+    if (mode == PhaseMode::Linear && (resChanged || !linear.ready() || linear.resolution() != lpRes)) { linear.configure(lpRes); designedVersion = 0xffffffffu; kernelMode.store(-1); }
     else linear.reset();
     snapValid = false;
     worker.poke();
@@ -64,7 +64,7 @@ void EqEngine::designerJob() {
     bool ok = false;
     if (m == int(PhaseMode::Natural)) ok = natural.design(s);
     else ok = linear.design(s);
-    if (ok) { designedVersion = v; designedMode = m; kernelsDesigned.fetch_add(1); }
+    if (ok) { designedVersion = v; designedMode = m; kernelMode.store(m); kernelsDesigned.fetch_add(1); }
 }
 
 bool EqEngine::waitForKernel(int timeoutMs) {
@@ -92,7 +92,7 @@ void EqEngine::prepare(double sampleRate, int, int numChannels) {
     linear.prepare(fs);
     maxDelay = LinearPhaseEngine::tapsFor(fs, LinearPhaseEngine::kNumRes - 1) + 4096;
     dryDelay[0].assign(size_t(maxDelay), 0.0); dryDelay[1].assign(size_t(maxDelay), 0.0); dryPos = 0;
-    firstBlock = true; designedVersion = 0xffffffffu; designedMode = -1; snapValid = false;
+    firstBlock = true; designedVersion = 0xffffffffu; designedMode = -1; kernelMode.store(-1); snapValid = false;
     for (auto& b : bands) b.prepare(fs * os, fs);
     for (auto& d : detectors) d.prepare(fs);
     outCoef = 1.0 - std::exp(-1.0 / (0.02 * fs / 3.0)); // ~20 ms to settle
@@ -166,7 +166,11 @@ void EqEngine::processImpl(T* const* ch, int numCh, int n, const T* const* sc, i
             if (haveSc) { scL[j] = double(sc[0][start + j]); scR[j] = double(sc[scCh > 1 ? 1 : 0][start + j]); }
         }
         runDetectors(m, stereo, haveSc);
-        if (mode != PhaseMode::ZeroLatency) publishSnapshot(stereo);
+        if (mode != PhaseMode::ZeroLatency) {
+            publishSnapshot(stereo);
+            if (offline) // non-real-time only: wait (bounded) for the first kernel of this mode
+                for (int t = 0; t < 5000 && kernelMode.load() != int(mode); ++t) { worker.poke(); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+        }
         // dry path delayed by the current latency (for bypass / not-yet-ready kernels)
         double dlyL[kSubBlock], dlyR[kSubBlock];
         for (int j = 0; j < m; ++j) {

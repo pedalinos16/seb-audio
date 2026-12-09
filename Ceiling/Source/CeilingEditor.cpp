@@ -5,7 +5,9 @@ namespace cp = ceiling::params;
 
 static const juce::Colour kSignature { 0xffff6b81 };   // Ceiling signature colour (design 2)
 
-CeilingEditor::CeilingEditor(CeilingProcessor& p) : AudioProcessorEditor(p), proc(p), headerCtl(p.apvts, p.undo, p.uiState, cp::kBypass, kSignature), display(p) {
+CeilingEditor::CeilingEditor(CeilingProcessor& p) : AudioProcessorEditor(p), proc(p), headerCtl(p.apvts, p.undo, p.uiState, cp::kBypass, kSignature),
+      assist(peq::ui::DynAssistPanel::Host { p.apvts, p.undo, p.uiState, p.assistFifo, p.assistActive, p.currentRate,
+                                             peq::assist::DynPlugin::Ceiling, [&p] { return p.getMainBusNumInputChannels(); } }), display(p) {
     lnf.signature = kSignature;
     setLookAndFeel(&lnf);
     addAndMakeVisible(headerCtl); headerCtl.setPresets(p.presetBank, p); addAndMakeVisible(display);
@@ -21,13 +23,22 @@ CeilingEditor::CeilingEditor(CeilingProcessor& p) : AudioProcessorEditor(p), pro
         { cp::kGain, "GAIN", 0xff4fc3f7 }, { cp::kCeiling, "OUTPUT LEVEL", 0xff4fe0d0 }, { cp::kLookahead, "LOOKAHEAD", 0xffffb44d },
         { cp::kAttack, "ATTACK", 0xff7ee081 }, { cp::kRelease, "RELEASE", 0xff7ee081 }, { cp::kLinkT, "TRANS. LINK", 0xffb48cff },
         { cp::kLinkR, "REL. LINK", 0xffb48cff } };
+    const char* const knobTips[] = {
+        "Input gain into the limiter (0 to +30 dB). More gain = louder output and more gain reduction.",
+        "Maximum output level in dBFS (dBTP with TRUE PEAK on), e.g. -1 dBTP for EBU R128. Applied after the limiter.",
+        "How far ahead the limiter sees peaks (0-5 ms). More gives smoother gain changes with less distortion; adds latency.",
+        "Attack of the slow stage: how quickly sustained overload is pulled down. Shorter lets the release set in sooner.",
+        "Release of the slow stage (program-dependent): how fast the gain recovers. Longer is smoother, shorter louder but can pump.",
+        "Stereo linking of the fast transient stage: 100 % = same gain on both channels, 0 % = independent. Below 100 % often works well.",
+        "Stereo linking of the slow release stage: 100 % = same gain on both channels, 0 % = independent. Start at 100 %." };
     for (auto& [id, nm, col] : ks) {
         LabeledKnob lk; lk.knob = std::make_unique<ceiling::ui::Knob>(); lk.label = std::make_unique<juce::Label>();
         styleCaption(*lk.label, nm, 9.5f); lk.label->setMinimumHorizontalScale(0.7f);
         lk.knob->setColour(juce::Slider::rotarySliderFillColourId, juce::Colour(col));
         if (auto* prm = dynamic_cast<juce::RangedAudioParameter*>(p.apvts.getParameter(id)))
             lk.knob->setDoubleClickReturnValue(false, prm->convertFrom0to1(prm->getDefaultValue()), juce::ModifierKeys::altModifier);
-        sAtt.push_back(std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.apvts, id, *lk.knob));
+        lk.knob->setTooltip(knobTips[knobs.size()]);
+        sAtt.push_back(peq::ui::attachKnob(p.apvts, id, *lk.knob));
         addAndMakeVisible(*lk.knob); addAndMakeVisible(*lk.label); knobs.push_back(std::move(lk));
     }
     knobs[0].knob->getProperties().set("hero", true); knobs[1].knob->getProperties().set("hero", true);
@@ -50,27 +61,49 @@ CeilingEditor::CeilingEditor(CeilingProcessor& p) : AudioProcessorEditor(p), pro
     tpB.setTooltip("True peak limiting: the output never exceeds the output level in dBTP (ITU-R BS.1770-4)");
     unityB.setTooltip("Output level = -Gain: hear the limiting at matched level");
     auditionB.setTooltip("Hear what the limiter removes (input - output)");
+    style.setTooltip("Limiter style: sets attack/release behaviour, transient handling and minimum lookahead. Modern is the all-round default.");
+    oversampling.setTooltip("Oversampling of the limiter (up to 32x): less aliasing and fewer inter-sample peaks, at the cost of CPU and latency.");
+    dcB.setTooltip("DC filter: removes DC offset (5 Hz high-pass) before the limiter");
+    dither.setTooltip("TPDF dither for the final bit depth: 16 bit for 16-bit exports, 24 bit for 24-bit. Use it only at the very end of the chain.");
+    shaping.setTooltip("Noise shaping of the dither: Optimized adds none; Moderate and Strong move the noise to frequencies where hearing is less sensitive.");
     dispMode.addItemList({ "Fast", "Slow", "Very slow", "Off" }, 1);
     dispMode.setSelectedItemIndex(int(p.uiState.getProperty("displayMode", 1)), juce::dontSendNotification);
     dispMode.onChange = [this] { display.mode = dispMode.getSelectedItemIndex(); proc.uiState.setProperty("displayMode", display.mode, nullptr); };
     display.mode = dispMode.getSelectedItemIndex();
+    dispMode.setTooltip("Scroll speed of the level display (input, output, gain reduction); Off stops it");
     for (const auto& s : ceiling::ui::kScales) scale.addItem(s.name, scale.getNumItems() + 1);
     scale.setSelectedItemIndex(int(p.uiState.getProperty("loudScale", 1)), juce::dontSendNotification);
+    scale.setTooltip("Loudness meter scale: absolute LUFS, EBU +9 / +18 (0 = -23 LUFS) or K-System K-12 / K-14 / K-20");
     scale.onChange = [this] { proc.uiState.setProperty("loudScale", scale.getSelectedItemIndex(), nullptr); repaint(); };
     loudMode.addItemList({ "Short-term", "Momentary" }, 1);
     loudMode.setSelectedItemIndex(int(p.uiState.getProperty("loudMode", 0)), juce::dontSendNotification);
+    loudMode.setTooltip("Loudness shown by the bar: short-term (3 s window) or momentary (400 ms window)");
     loudMode.onChange = [this] { proc.uiState.setProperty("loudMode", loudMode.getSelectedItemIndex(), nullptr); };
     resetB.onClick = [this] { proc.engine.loudnessReset = true; grHold = 0; proc.engine.grPeakHoldDb = 0; };
     resetB.setTooltip("Reset integrated loudness, loudness range, true peak and peak hold");
     for (auto* c : { &dispMode, &scale, &loudMode }) addAndMakeVisible(c);
     compactB.setClickingTogglesState(true); compactB.onClick = [this] { setCompact(compactB.getToggleState()); };
     compactB.setColour(juce::TextButton::buttonOnColourId, kSignature);
+    compactB.setTooltip("Compact layout: hide the scrolling level display and keep only the controls and meters");
     for (auto* b : { &compactB, &resetB }) addAndMakeVisible(b);
+    // Mixing Assist: side panel left of the meters (docs/MIX_ASSIST.md, "Dynamics assists")
+    assistB.setClickingTogglesState(true);
+    assistB.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xffe8e2a0).withAlpha(0.45f));
+    assistB.setToggleState(bool(p.uiState.getProperty("assistOpen", false)), juce::dontSendNotification);
+    assistB.setTooltip("Mixing Assist: listens to the master and proposes gain, ceiling, style and true-peak settings for where it is going (streaming, CD, club, ...)");
+    assistB.onClick = [this] {
+        const bool on = assistB.getToggleState();
+        proc.uiState.setProperty("assistOpen", on, nullptr); assist.setVisible(on);
+        if (on && compact) setCompact(false);                       // the panel needs the height
+        if (on && getWidth() < 1250) setSize(1250, getHeight()); else resized();
+    };
+    addAndMakeVisible(assistB);
+    addChildComponent(assist); assist.setVisible(assistB.getToggleState());
     setWantsKeyboardFocus(true);
     setResizable(true, true); setResizeLimits(900, 330, 2400, 1500);
-    compact = bool(p.uiState.getProperty("compact", false)); compactB.setToggleState(compact, juce::dontSendNotification);
+    compact = bool(p.uiState.getProperty("compact", false)) && !assistB.getToggleState(); compactB.setToggleState(compact, juce::dontSendNotification);
     display.setVisible(!compact);
-    setSize(std::max(900, int(p.uiState.getProperty("width", 1000))), compact ? 340 : int(p.uiState.getProperty("height", 620)));
+    setSize(std::max(assistB.getToggleState() ? 1250 : 900, int(p.uiState.getProperty("width", 1000))), compact ? 340 : int(p.uiState.getProperty("height", 620)));
     startTimerHz(30);
 }
 
@@ -172,9 +205,11 @@ void CeilingEditor::resized() {
         tpB.setBounds(s.removeFromLeft(90)); dcB.setBounds(s.removeFromLeft(40)); s.removeFromLeft(14);
         ditherL.setBounds(s.removeFromLeft(48)); s.removeFromLeft(4); dither.setBounds(s.removeFromLeft(76)); s.removeFromLeft(4); shaping.setBounds(s.removeFromLeft(96)); s.removeFromLeft(14);
         dispL.setBounds(s.removeFromLeft(50)); s.removeFromLeft(4); dispMode.setBounds(s.removeFromLeft(90)); s.removeFromLeft(10);
-        compactB.setBounds(s.removeFromLeft(80));
+        compactB.setBounds(s.removeFromLeft(80)); s.removeFromLeft(10);
+        assistB.setBounds(s.removeFromLeft(70));
     }
     r.reduce(10, 8);
+    if (assist.isVisible()) { assist.setBounds(r.removeFromRight(peq::ui::DynAssistPanel::kWidth)); r.removeFromRight(10); }
     rightPanel = r.removeFromRight(340); r.removeFromRight(10);
     {
         auto right = rightPanel.reduced(10, 10);

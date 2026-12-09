@@ -7,8 +7,15 @@
 namespace {
 struct Env {   // private journal folder per test
     juce::TemporaryFile dir;
-    Env() { dir.getFile().createDirectory(); setenv("HOURS_JOURNAL_DIR", dir.getFile().getFullPathName().toRawUTF8(), 1); }
-    ~Env() { dir.getFile().deleteRecursively(); unsetenv("HOURS_JOURNAL_DIR"); }
+    Env() { dir.getFile().createDirectory(); setVar(dir.getFile().getFullPathName().toRawUTF8()); }
+    ~Env() { dir.getFile().deleteRecursively(); setVar(nullptr); }
+    static void setVar(const char* v) {   // nullptr: remove
+#ifdef _WIN32
+        _putenv_s("HOURS_JOURNAL_DIR", v ? v : "");
+#else
+        if (v) setenv("HOURS_JOURNAL_DIR", v, 1); else unsetenv("HOURS_JOURNAL_DIR");
+#endif
+    }
 };
 void run(HoursProcessor& p, double& now, int seconds, hours::Inputs in = {}) {
     p.inputs = [in] { return in; };

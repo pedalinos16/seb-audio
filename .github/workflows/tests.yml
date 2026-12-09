@@ -1,0 +1,58 @@
+# Linux build + unit tests of every plug-in (DSP and state tests via ctest) for pull requests into main, and by hand.
+# Not on pushes to main (saves Actions minutes: the pull request was tested already). The ccache that pull requests start
+# from is the one of the last run on main: if pull-request runs get slow, start this workflow on main by hand once.
+# Only the test targets are built (the plug-in wrappers are built on macOS by build.sh / the release workflow).
+# Never builds a release, needs no secrets. ccache keeps rebuilds short; the cache of main is used by pull requests.
+name: Tests
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 3G
+      CCACHE_COMPRESS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ninja-build ccache xvfb \
+            libasound2-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev \
+            libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libcurl4-openssl-dev
+      - name: Restore ccache
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.sha }}
+          restore-keys: ccache-linux-
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPEQ_BUILD_STANDALONE=OFF \
+                -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+      - name: Build test targets
+        run: |
+          TARGETS=$(ninja -C build -t targets all | grep -oE '^[A-Za-z0-9_]+_tests:' | grep -v '^cmake_' | tr -d ':' | sort -u)
+          echo "Targets: $(echo $TARGETS)"
+          ccache -z
+          trap 'ccache -s' EXIT
+          ninja -C build -k 0 -j"$(nproc)" $TARGETS   # -k 0: report every compile error in one run
+      - name: Save ccache   # also after a failed build, so the next run starts warm
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-linux-${{ github.sha }}-${{ github.run_attempt }}
+      - name: Run tests
+        run: |
+          cd build
+          xvfb-run -a ctest -j2 --output-on-failure --timeout 3600

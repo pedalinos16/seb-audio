@@ -20,11 +20,12 @@ TEST_CASE("T1 below threshold: output equals delayed input", "[allround]") {
     CHECK(err < -120.0);
 }
 
-TEST_CASE("T2/T3 steady HF tone: reduction = min(range, overshoot)", "[allround]") {
+TEST_CASE("T2/T3 steady HF tone: reduction follows the calibrated law (fraction of Range, saturating)", "[allround]") {
     for (double fs : {44100.0, 48000.0, 96000.0}) {
         auto p = allround();
-        for (auto [amp, expect] : std::vector<std::pair<double, double>>{{0.5, 12.0}, {0.2, 6.0}, {0.05, 0.0}}) {
-            // 0.5 -> -6 dBFS -> overshoot 14 dB -> limited by range 12; 0.2 -> -14 dBFS -> 6 dB; 0.05 -> -26 -> 0
+        for (double amp : {0.5, 0.2, 0.05}) {
+            // 0.5 -> -6 dBFS -> overshoot 14 dB; 0.2 -> -14 dBFS -> 6 dB; 0.05 -> -26 -> 0
+            const double expect = lawDb(overDb(20 * std::log10(amp), -20.0), 12.0);
             const int n = int(fs);
             Stereo in{ sine(fs, 7000, amp, n), sine(fs, 7000, amp, n) };
             const auto out = run(fs, p, in);
@@ -74,14 +75,14 @@ TEST_CASE("T6 lookahead off: zero latency, still de-esses", "[allround][latency]
     const int n = 48000; Stereo in{ sine(fs, 7000, 0.5, n), sine(fs, 7000, 0.5, n) };
     const auto out = run(fs, p, in);
     const double red = rmsDb(in.L, n / 2, n - 200) - rmsDb(out.L, n / 2, n - 200);
-    CHECK(red == Catch::Approx(12.0).margin(0.5));
+    CHECK(red == Catch::Approx(lawDb(overDb(-6.0, -20.0), 12.0)).margin(0.5));
 }
 
-TEST_CASE("Threshold -inf: everything in band reduced by ~Range", "[allround]") {
+TEST_CASE("Threshold -inf: everything in band is reduced (law, never above Range)", "[allround]") {
     EssParams p; p.mode = DetectMode::Allround; p.thresholdDb = -80; p.rangeDb = 6;
     const double fs = 48000; const int n = 48000; Stereo in{ sine(fs, 7000, 0.001, n), sine(fs, 7000, 0.001, n) };
     const auto out = run(fs, p, in);
-    CHECK(rmsDb(in.L, n / 2, n - 1000) - rmsDb(out.L, n / 2, n - 1000) == Catch::Approx(6.0).margin(0.3));
+    CHECK(rmsDb(in.L, n / 2, n - 1000) - rmsDb(out.L, n / 2, n - 1000) == Catch::Approx(lawDb(200.0, 6.0)).margin(0.3));   // -inf threshold: saturated, capped at Range
 }
 
 TEST_CASE("T15 automation: finite, no clicks", "[allround][mod]") {

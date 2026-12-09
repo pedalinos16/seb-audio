@@ -1,8 +1,10 @@
-SEB AUDIO 2.0
+SEB AUDIO 2.2
 =============
 
-INSTALL
-1. Double-click "SebAudio-2.0.0-macOS.pkg" and follow the installer.
+MACOS
+-----
+Install
+1. Double-click "SebAudio-2.2.0-macOS.pkg" and follow the installer.
    On "Installation Type" choose the formats (Audio Unit / VST3) and which plug-ins to install.
 2. Restart your DAW. In Logic Pro the plug-ins appear under Audio Units > Seb Audio.
 
@@ -15,9 +17,32 @@ Manual install: copy the bundles from "Plug-ins (manual install)" to
 
 Plug-ins do not show up in Logic? Logic Pro > Settings > Plug-in Manager > "Reset & Rescan Selection".
 
-UNINSTALL
-Delete the bundles starting with "SebAudio_" (SebAudio_PEQ, SebAudio_Ess, SebAudio_Calm, SebAudio_Bands, SebAudio_Ceiling, SebAudio_Press, SebAudio_Rider,
-SebAudio_Compare, SebAudio_CompareSend) from the two folders above.
+Uninstall
+Delete the bundles starting with "SebAudio_" (SebAudio_PEQ = Equal, SebAudio_Ess, SebAudio_Calm, SebAudio_Bands,
+SebAudio_Ceiling, SebAudio_Press, SebAudio_Rider = Ride, SebAudio_Compare, SebAudio_CompareSend, SebAudio_Hours,
+SebAudio_Reveal, SebAudio_Align, SebAudio_Fix and SebAudio_Fix...) from the two folders above.
+On macOS Align exists as Audio Unit only (ARA 2).
 
 Requirements: macOS 11 or later, Apple Silicon or Intel, 64-bit AU or VST3 host.
+
+WINDOWS
+-------
+Install
+1. Double-click "SebAudio-2.2.0-Windows-Setup.exe" and follow the installer.
+   On "Select Components" choose which plug-ins to install (all VST3).
+2. Restart your DAW and let it rescan its VST3 plug-ins.
+
+The installer is not code-signed yet: if Windows SmartScreen says "Windows protected your PC",
+click "More info" > "Run anyway".
+
+Manual install: copy the .vst3 folders from "Plug-ins (manual install)\VST3" to
+  C:\Program Files\Common Files\VST3
+
+Uninstall
+Settings > Apps > Installed apps > "Seb Audio" > Uninstall (or delete the folders starting with
+"SebAudio_" from C:\Program Files\Common Files\VST3).
+On Windows Align is a VST3 plug-in with ARA 2 (hosts without ARA: Transfer mode, see the manual).
+
+Requirements: Windows 10 (version 1809 or later) or Windows 11, 64-bit (x64), 64-bit VST3 host.
+
 Full documentation: SebAudio-Manual.pdf

@@ -38,7 +38,7 @@ TEST_CASE("T8 split band only reduces inside the band", "[split]") {
     const double lowDb = 20 * std::log10(amp(out.L, 400) / 0.3), hiDb = 20 * std::log10(amp(out.L, 8000) / 0.5);
     std::printf("split: 400 Hz %.3f dB, 8 kHz %.2f dB\n", lowDb, hiDb);
     CHECK(std::abs(lowDb) < 0.1);
-    CHECK(hiDb < -6.0);
+    CHECK(hiDb < -0.8 * lawDb(overDb(-6.0, -20.0), 12.0));
 }
 
 TEST_CASE("T6/T9 latency per lookahead/oversampling and OS keeps the null", "[os][latency]") {
@@ -64,7 +64,7 @@ TEST_CASE("OS: reduction still works and stays bounded", "[os]") {
         Stereo in{ sine(fs, 7000, 0.5, n), sine(fs, 7000, 0.5, n) };
         const auto out = run(fs, p, in);
         const double red = rmsDb(in.L, n / 2, n - 400) - rmsDb(out.L, n / 2, n - 400);
-        CHECK(red == Catch::Approx(12.0).margin(0.5));
+        CHECK(red == Catch::Approx(lawDb(overDb(-6.0, -20.0), 12.0)).margin(0.5));
     }
 }
 
@@ -94,8 +94,9 @@ TEST_CASE("T11 Mid-only / Side-only processing", "[stereo]") {
         const double rSide = rmsDb(s, n / 2, n - 400) - rmsDb(outSide.L, n / 2, n - 400);
         const double rMid = rmsDb(s, n / 2, n - 400) - rmsDb(outMid.L, n / 2, n - 400);
         std::printf("%s-only: side sibilant reduced %.2f dB, mid sibilant reduced %.2f dB\n", mode == StereoMode::Mid ? "Mid" : "Side", rSide, rMid);
-        if (mode == StereoMode::Mid) { CHECK(std::abs(rSide) < 0.1); CHECK(rMid > 6.0); }
-        else { CHECK(std::abs(rMid) < 0.1); CHECK(rSide > 6.0); }
+        const double want = 0.8 * lawDb(overDb(20 * std::log10(0.4), -20.0), 12.0);
+        if (mode == StereoMode::Mid) { CHECK(std::abs(rSide) < 0.1); CHECK(rMid > want); }
+        else { CHECK(std::abs(rMid) < 0.1); CHECK(rSide > want); }
     }
 }
 

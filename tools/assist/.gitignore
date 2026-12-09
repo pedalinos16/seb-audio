@@ -1,0 +1,6 @@
+# audio for the assist tools lives in ~/.cache/sebaudio-assist, never here
+*.mp3
+*.ogg
+*.flac
+*.wav
+*.f32

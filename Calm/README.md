@@ -22,7 +22,7 @@ Short-time spectral **analysis** (double precision, sqrt-Hann, 87.5 % overlap at
 Output chain (as in the reference manual): wet → **Wet Trim** → **Mix** with the delay-compensated dry → Delta (dry − result)
 → **Out Gain** → soft Bypass.
 
-Depth curve: 8 bands (PEQ's analog prototypes) — default Low Cut 40 Hz on, everything else off; shapes Bell, Low/High
+Depth curve: 8 bands (Equal's analog prototypes) — default Low Cut 40 Hz on, everything else off; shapes Bell, Low/High
 Shelf, Low/High Cut, Band Reject, **Band Pass (parallel: magnitudes summed)**, Tilt. Double-click the empty graph to add a
 band (near the ends: low/high cut), drag nodes (freq / depth), wheel = Q, double-click node = on/off, right-click = shape
 / slope / enable, Shift = fine.
@@ -32,7 +32,11 @@ band (near the ends: low/high cut), drag nodes (freq / depth), wheel = Q, double
   (sub-harmonics lose because they sample the gaps), voicedness = share of energy on ≥ 3 harmonics. Bins near the
   moving harmonics are protected, unless they carry an excess most of the time (occupancy over ~3 s = a stationary
   resonance). Graph shows f0 and harmonic ticks. Test: gliding voice harmonics −2.07 → −0.72 dB, fixed ring still −5.7 dB.
-* **Learn** (10 s): mean excess per bin → strongest peaks (≥ 1/3 octave apart) become bell nodes in bands 3–8.
+* **Mixing Assist** (ASSIST): choose the source, LEARN (~15 s), proposals with a reason; ADD puts a depth-curve node on a
+  free band 3–8 (the user's nodes stay). Analysis = the EQ assist's (narrow peaks that ring through the passage against a
+  running median, muddy / boxy / harsh / sibilant ranges against the source profile; sung or played notes are not
+  resonances), depth 2–8 dB. Replaces the former LEARN, which placed six nodes at up to +12 dB on almost any tonal
+  material (it measured where the harmonics are, not resonances). `docs/MIX_ASSIST.md`, "Calm".
 * **Freeze / Clear**: the resonances Calm keeps cutting (5 s average reduction) become up to 6 static notches
   (grey in the graph); they are part of the filter and the dynamic part only handles what is left (test: dynamic cut at
   the resonance 6.3 → 2.5 dB at a similar total).

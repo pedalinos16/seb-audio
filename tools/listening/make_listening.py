@@ -44,7 +44,9 @@ def main():
     (out / "README.md").write_text(
         f"# Listening examples — Fix {o.module.capitalize()}\n\n8 s excerpts (6–14 s of each case), mono, 48 kHz FLAC: `__before` (corrupted input), "
         "`__after` (processed), `__removed` (output removed only).\nRecordings: see tools/test_corpus/SOURCES.md (LibriSpeech CC BY 4.0, Kevin MacLeod CC BY 3.0, "
-        "Mihai Sorohan CC BY 3.0); the damage is synthetic.\n\n| case | damage | settings |\n|---|---|---|\n" + "\n".join(lines) + "\n")
+        "Mihai Sorohan CC BY 3.0); the damage is synthetic.\n\nThe FLAC files are **not committed** (no audio in the repository). Render them locally: "
+        f"`python3 tools/test_corpus/fetch_corpus.py`, `python3 tools/test_corpus/make_corrupted.py`, build `fix-cli`, then "
+        f"`python3 tools/listening/make_listening.py {o.module}`.\n\n| case | damage | settings |\n|---|---|---|\n" + "\n".join(lines) + "\n")
     print("written", out)
 
 if __name__ == "__main__":

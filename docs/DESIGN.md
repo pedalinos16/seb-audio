@@ -12,9 +12,9 @@ shown where); the *look* is always the shared Seb Audio design below.** No third
 - Graph / display areas: `drawGraphBackground()` (vertical gradient, rounded 4–6 px, thin grid-coloured border); dB grid
   lines in `grid`, scale labels 9.5–10.5 pt in `gridText`, the main curve white 1.6–2 px.
 - Window: `drawPluginBackground()` (graphite gradient, top light, fine grain, vignette).
-- Signature colour per plugin (product name, hero knobs, toggles, main curve glow): PEQ `#4fc3f7`, Ess `#c58bff`, Calm `#6fe3c1`,
-  Bands `#ffa94d`, Ceiling `#ff6b81`, Press `#8be37a`, Rider `#ffd25e`, Compare `#9aa8ff`.
-- Building blocks: `drawHeader()`, `HeaderControls` (Undo · Redo · A · B · COPY · Bypass), `drawPanel()` (glass group panel),
+- Signature colour per plugin (product name, hero knobs, toggles, main curve glow): Equal `#4fc3f7`, Ess `#c58bff`, Calm `#6fe3c1`,
+  Bands `#ffa94d`, Ceiling `#ff6b81`, Press `#8be37a`, Ride `#ffd25e`, Compare `#9aa8ff`.
+- Building blocks: `drawHeader()`, `HeaderControls` (Presets · ? · Undo · Redo · A · B · COPY · Bypass), `drawPanel()` (glass group panel),
   `drawStatusBar()` (bottom bar for global settings), `drawLedMeter()`, `strokeGlow()` (curves), `IconButton` (undo, redo,
   power, headphones = listen / delta, gear), `makeSegmented()` (joined mode switches), `styleCaption()` (spaced caps).
 - Hero knobs: `slider.getProperties().set("hero", true)` (+ `minText` / `maxText`) for the 1–2 main controls of a plugin.
@@ -22,7 +22,21 @@ shown where); the *look* is always the shared Seb Audio design below.** No third
   Undo · Redo · (A · B · A>B) · Bypass (Bypass always last). Toggle buttons light up in the accent (or the band / signal colour).
 - Knobs: rotary with coloured value arc (bipolar ranges grow from the centre), dark gradient body, white pointer; label
   above in 10–10.5 pt caps, value below; double-click = type a value, Alt-click = default.
+- **Uniform operation (all plug-ins, enforced in code):** bind every parameter knob with `peq::ui::attachKnob(apvts, id,
+  slider)` (or call `peq::ui::polishKnob(slider, param, default)` for other sliders). It sets: double-click = type a value
+  (also on plain `juce::Slider`s), Alt+click = parameter default, Shift+drag = fine (velocity mode, 0.12), mouse wheel on;
+  sliders without a value box (gain bars) reset on double-click as well. `HeaderControls` adds Cmd+Z / Cmd+Shift+Z for
+  every editor that has keyboard focus (Equal and Fix leave the keyboard to the host by design: `EDITOR_WANTS_KEYBOARD_FOCUS
+  FALSE`, so there the host's undo applies).
+- **Hover help (all plug-ins):** every operable control gets a `setTooltip()` text: what it does, 1–2 sentences, English,
+  no usage hints (those are added automatically for knobs: "Double-click: type a value | Alt+click: default | Shift+drag:
+  fine"). `HeaderControls` owns a `HelpTooltipWindow` per editor: the bubble appears after 1.5 s beside and below the
+  pointer (flipped at the edges), never on top of the control; graph views can give context help by implementing
+  `juce::TooltipClient` (example: `EqCurveView::getTooltip()`). The **?** button in the header switches help off / on for
+  all Seb Audio plug-ins at once (user settings file `Seb Audio/Settings`, key `showHelp`, default on).
 - Control groups in glass panels; global / rarely changed settings in the status bar at the bottom.
 - Sizes: default about 940–1060 × 600–680, resizable; a compact mode where it helps (limiter, referencing).
-- Screenshots: `docs/v2/<plugin>.png` (rendered by the `*_state_tests` snapshot tests, env `<PLUGIN>_SNAPSHOT=path.png`).
+- Screenshots: `docs/v2/<plugin>.png` and each plug-in's `docs/screenshot.png`, rendered by the `*_state_tests` snapshot tests
+  (env `<PLUGIN>_SNAPSHOT=path.png`). After a GUI change: `tools/docs/make_screenshots.sh` (all of them at once), then
+  `tools/docs/make_manual_pdf.sh` (manual PDF, Chromium A4).
 
