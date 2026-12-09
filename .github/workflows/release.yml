@@ -66,10 +66,17 @@ jobs:
           cmake --build build --config Release -j "$(sysctl -n hw.ncpu)" "${T[@]}"
       - name: Collect bundles
         run: |
+          # only bundles that hold a built binary: the configure step also creates empty bundle folders for the plug-ins
+          # of the other groups, which must not overwrite their real bundles when the package job merges all groups
           mkdir -p bundles
-          find build -type d \( -name 'SebAudio_*.component' -o -name 'SebAudio_*.vst3' \) -path '*Release*' -prune \
-            -exec cp -R {} bundles/ \;
+          for b in $(find build -type d \( -name 'SebAudio_*.component' -o -name 'SebAudio_*.vst3' \) -path '*Release*' -prune); do
+            n=$(basename "$b"); n=${n%.*}
+            if [[ -f "$b/Contents/MacOS/$n" ]]; then cp -R "$b" bundles/; else echo "skip (not built here): $b"; fi
+          done
           ls bundles
+          want=0; for t in ${{ matrix.targets }}; do [[ $t == Align ]] && want=$((want + 1)) || want=$((want + 2)); done
+          got=$(ls bundles | wc -l | tr -d ' ')
+          echo "bundles: $got (expected $want)"; [[ $got -eq $want ]]
           tar -cf bundles-${{ matrix.name }}.tar -C bundles .   # tar keeps permissions and symlinks
       - uses: actions/upload-artifact@v4
         with:
@@ -202,9 +209,16 @@ jobs:
       - name: Collect bundles
         shell: bash
         run: |
+          # only bundles that hold a built binary (see the macOS job)
           mkdir -p bundles
-          find build -type d -name 'SebAudio_*.vst3' -prune -exec cp -R {} bundles/ \;
+          for b in $(find build -type d -name 'SebAudio_*.vst3' -prune); do
+            n=$(basename "$b" .vst3)
+            if [[ -f "$b/Contents/x86_64-win/$n.vst3" ]]; then cp -R "$b" bundles/; else echo "skip (not built here): $b"; fi
+          done
           ls bundles
+          want=$(echo ${{ matrix.targets }} | wc -w | tr -d ' ')
+          got=$(ls bundles | wc -l | tr -d ' ')
+          echo "bundles: $got (expected $want)"; [[ $got -eq $want ]]
           tar -cf bundles-${{ matrix.name }}.tar -C bundles .
       - uses: actions/upload-artifact@v4
         with:
