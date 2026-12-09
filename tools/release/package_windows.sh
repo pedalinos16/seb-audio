@@ -63,8 +63,9 @@ for p in "${PLUGINS[@]}"; do
   [[ -n "$bin" ]] || { echo "no binary in $p.vst3" >&2; exit 1; }
   sign "$bin"
   short=${p#SebAudio_}; lower=$(echo "$short" | tr 'A-Z' 'a-z')
-  COMPONENTS+="Name: \"$lower\"; Description: \"$(desc "$p")\"; Types: full custom"$'\r\n'
-  FILES+="Source: \"stage\\VST3\\$p.vst3\\*\"; DestDir: \"{commoncf64}\\VST3\\$p.vst3\"; Components: $lower; Flags: ignoreversion recursesubdirs createallsubdirs"$'\r\n'
+  d=$(desc "$p")
+  COMPONENTS+=$(printf 'Name: "%s"; Description: "%s"; Types: full custom' "$lower" "$d")$'\r\n'
+  FILES+=$(printf 'Source: "stage\\VST3\\%s.vst3\\*"; DestDir: "{commoncf64}\\VST3\\%s.vst3"; Components: %s; Flags: ignoreversion recursesubdirs createallsubdirs' "$p" "$p" "$lower")$'\r\n'
 done
 
 echo "==> Installer (choose the plug-ins under 'Select Components')"
