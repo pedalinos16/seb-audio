@@ -10,7 +10,14 @@ using namespace fixclick;
 namespace {
 constexpr double fs = 48000;
 std::mt19937 rng(11);
-double U(double a, double b) { return std::uniform_real_distribution<double>(a, b)(rng); }
+// uniform in [a, b) from two 32-bit draws, as libstdc++'s uniform_real_distribution computes it: the same test signals on
+// every platform (std::uniform_real_distribution is implementation-defined; MSVC gave other signals)
+double U(double a, double b) {
+    const double lo = double(rng()), hi = double(rng());
+    double c = (lo + hi * 4294967296.0) / 18446744073709551616.0;
+    if (c >= 1.0) c = std::nextafter(1.0, 0.0);
+    return a + (b - a) * c;
+}
 
 std::vector<double> music(int n) {   // chords + bass + soft noise
     std::vector<double> x(static_cast<size_t>(n));

@@ -29,14 +29,15 @@ bool SendRing::open() {
                                       (std::string("Local\\") + (kName + 1)).c_str());
     if (!map) return false;
     void* p = ::MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Shared));
-    ::CloseHandle(map);   // the view keeps the mapping alive
-    if (!p) return false;
+    if (!p) { ::CloseHandle(map); return false; }
+    handle = map;   // kept open while mapped: the name of the mapping lives only as long as a handle
     sh = static_cast<Shared*>(p);
     if (sh->magic.load() != 0x50444C4Eu) { sh->endPos = 0; sh->heartbeatMs = 0; sh->magic = 0x50444C4Eu; }
     return true;
 }
 void SendRing::close() {
     if (sh) { ::UnmapViewOfFile(sh); sh = nullptr; }
+    if (handle) { ::CloseHandle(handle); handle = nullptr; }
 }
 #else
 bool SendRing::open() {
