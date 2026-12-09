@@ -1,4 +1,5 @@
-# Builds the Seb Audio bundle: universal AU + VST3 for macOS (Align: AU / ARA 2), installer .pkg, manual, zip.
+# Builds the Seb Audio bundle: universal AU + VST3 for macOS (Align: AU / ARA 2), installer .pkg, manual, zip; and x64 VST3
+# for Windows (Align: VST3 / ARA 2), Inno Setup installer, manual, zip.
 # Run it by hand (Actions tab -> "Release build" -> Run workflow) or push a tag like v2.2.0 (then a GitHub release is created).
 # A run without a tag only builds and validates.
 #
@@ -7,12 +8,16 @@
 #                  ("Re-run failed jobs") without building the others again
 #   macos-tests    unit tests on macOS (native arch only), in parallel to the builds
 #   macos-package  collects all bundles (fails if one is missing), signs, builds the .pkg / zip, auval + pluginval
-#   release        attaches the zip to the GitHub release (tag runs, or release_tag given)
+#   windows-build / windows-tests / windows-package   the same for Windows (VST3, Inno Setup installer, pluginval)
+#   release        attaches the zips to the GitHub release (tag runs, or release_tag given); with `platforms` a run can
+#                  build (and attach) one platform only, e.g. to add Windows to an existing release
 # Run it in the public repository (Actions minutes are free there); in a private repository macOS minutes count tenfold.
 #
 # Optional secrets for Developer-ID signing + notarization (otherwise ad-hoc signed):
 #   MACOS_CERT_P12 (base64 of a .p12 with "Developer ID Application" + "Developer ID Installer"), MACOS_CERT_PASSWORD,
 #   SIGN_APP, SIGN_PKG (certificate names), APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
+# Optional secrets for Windows Authenticode signing (otherwise unsigned; SmartScreen warns once):
+#   WIN_CERT_PFX (base64 of a .pfx code-signing certificate), WIN_CERT_PASSWORD
 name: Release build
 on:
   workflow_dispatch:
@@ -21,6 +26,11 @@ on:
         description: 'Optional: create / update a GitHub release with this tag (e.g. v2.2.0)'
         required: false
         default: ''
+      platforms:
+        description: 'Platforms to build'
+        type: choice
+        options: [all, macos, windows]
+        default: all
   push:
     tags: ['v*']
 permissions:
@@ -28,6 +38,7 @@ permissions:
 jobs:
   macos-build:
     name: macOS build (${{ matrix.name }})
+    if: inputs.platforms != 'windows'
     runs-on: macos-latest
     timeout-minutes: 300
     strategy:
@@ -68,6 +79,7 @@ jobs:
 
   macos-tests:
     name: macOS unit tests
+    if: inputs.platforms != 'windows'
     runs-on: macos-latest
     timeout-minutes: 300
     steps:
@@ -81,6 +93,7 @@ jobs:
   macos-package:
     name: macOS installer + validation
     needs: macos-build
+    if: inputs.platforms != 'windows'
     runs-on: macos-latest
     timeout-minutes: 120
     env:
@@ -153,10 +166,151 @@ jobs:
           name: SebAudio-macOS
           path: dist/*.zip
 
+  windows-build:
+    name: Windows build (${{ matrix.name }})
+    if: inputs.platforms != 'macos'
+    runs-on: windows-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: eq-dynamics, targets: "PEQ Ess Calm Bands" }
+          - { name: mix-tools,   targets: "Ceiling Press Rider Compare CompareSend Hours" }
+          - { name: fix-modules, targets: "FixHum FixPlosive FixBreath FixClick FixCrackle FixClip FixNoise" }
+          - { name: fix-suite,   targets: "FixSuite" }
+          - { name: reveal-align, targets: "Reveal Align" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: MSVC environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+      - name: Configure (x64)
+        shell: bash
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
+                -DPEQ_BUILD_VST3=ON -DPEQ_BUILD_STANDALONE=OFF -DPEQ_BUILD_TESTS=OFF
+      - name: Build ${{ matrix.targets }}
+        shell: bash
+        run: |
+          T=(); for t in ${{ matrix.targets }}; do T+=("${t}_VST3"); done   # Align: VST3 with ARA 2
+          ninja -C build "${T[@]}"
+      - name: Collect bundles
+        shell: bash
+        run: |
+          mkdir -p bundles
+          find build -type d -name 'SebAudio_*.vst3' -prune -exec cp -R {} bundles/ \;
+          ls bundles
+          tar -cf bundles-${{ matrix.name }}.tar -C bundles .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: win-bundles-${{ matrix.name }}
+          path: bundles-${{ matrix.name }}.tar
+          retention-days: 7
+
+  windows-tests:
+    name: Windows unit tests
+    if: inputs.platforms != 'macos'
+    runs-on: windows-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: MSVC environment
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') { "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+          }
+      - name: Build and run the tests
+        shell: bash
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
+                -DPEQ_BUILD_STANDALONE=OFF -DPEQ_BUILD_TESTS=ON
+          TARGETS=$(ninja -C build -t targets all | grep -oE '^[A-Za-z0-9_]+_tests:' | tr -d ':' | sort -u)
+          ninja -C build -k 0 $TARGETS
+          cd build && ctest -j2 --output-on-failure --timeout 3600
+
+  windows-package:
+    name: Windows installer + validation
+    needs: windows-build
+    if: inputs.platforms != 'macos'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      HAS_CERT: ${{ secrets.WIN_CERT_PFX != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: win-bundles-*
+          path: bundle-tars
+          merge-multiple: true
+      - name: Unpack bundles
+        shell: bash
+        run: |
+          mkdir -p prebuilt
+          for f in bundle-tars/*.tar; do tar -xf "$f" -C prebuilt; done
+          ls prebuilt
+      - name: Inno Setup
+        shell: bash
+        run: |
+          if [[ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]]; then choco install innosetup -y --no-progress; fi
+          echo "/c/Program Files (x86)/Inno Setup 6" >> "$GITHUB_PATH"
+      - name: Signing certificate
+        if: env.HAS_CERT == 'true'
+        shell: bash
+        env:
+          WIN_CERT_PFX: ${{ secrets.WIN_CERT_PFX }}
+        run: echo "$WIN_CERT_PFX" | base64 --decode > "$RUNNER_TEMP/cert.pfx"
+      - name: Package (fails if a plug-in is missing)
+        shell: bash
+        env:
+          PREBUILT_DIR: prebuilt
+          WIN_CERT_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          if [[ "$HAS_CERT" == "true" ]]; then export WIN_CERT_PFX="$RUNNER_TEMP/cert.pfx"; fi
+          tools/release/package_windows.sh
+      - name: Install (silent) and check the VST3 folder
+        shell: bash
+        run: |
+          7z x -bd -odist/unzipped dist/*.zip > /dev/null
+          setup=$(find dist/unzipped -name '*-Setup.exe' | head -1)
+          "$setup" //VERYSILENT //SUPPRESSMSGBOXES //NORESTART //LOG=install.log
+          n=$(ls -d "/c/Program Files/Common Files/VST3/"SebAudio_*.vst3 | wc -l)
+          echo "$n plug-ins installed"; [[ $n -eq 20 ]] || { cat install.log; exit 1; }
+      - name: pluginval (stability / parameter fuzzing, VST3)
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl -sSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_Windows.zip
+          7z x -bd pluginval.zip > /dev/null
+          mkdir -p pluginval-logs; fail=0
+          for f in "/c/Program Files/Common Files/VST3/"SebAudio_*.vst3; do
+            n=$(basename "$f")
+            if ./pluginval.exe --strictness-level 5 --validate-in-process --timeout-ms 600000 --output-dir pluginval-logs --validate "$(cygpath -w "$f")" > "pluginval-logs/$n.txt" 2>&1; then
+              echo "PASS $n"; else echo "FAIL $n"; tail -30 "pluginval-logs/$n.txt"; fail=1; fi
+          done
+          exit $fail
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pluginval-logs-windows
+          path: pluginval-logs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SebAudio-Windows
+          path: dist/*.zip
+
   release:
     name: GitHub release
-    needs: [macos-package, macos-tests]
-    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
+    needs: [macos-package, macos-tests, windows-package, windows-tests]
+    # all built platforms green (a platform left out with `platforms` counts as skipped, not failed)
+    if: ${{ !cancelled() && !failure() && (startsWith(github.ref, 'refs/tags/') || inputs.release_tag != '') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
