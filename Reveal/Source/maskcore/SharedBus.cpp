@@ -124,10 +124,12 @@ bool SharedBus::open(const std::string& group, bool forceFile) {
         be = Backend::File; where = "file:" + path;
     }
     void* p = ::MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, bytes);
-    ::CloseHandle(map);   // the view keeps the mapping alive
+    // keep the handle while mapped: a named mapping leaves the namespace when its last handle closes (even with views
+    // still mapped), and then the next instance would create a separate region instead of joining this one
     const bool ok = p && adopt(p);
-    if (!ok) { be = Backend::None; reg = nullptr; }
-    return ok;
+    if (!ok) { ::CloseHandle(map); be = Backend::None; reg = nullptr; return false; }
+    osHandle = map;
+    return true;
 }
 
 static void unmapRegion(void* p, size_t) { ::UnmapViewOfFile(p); }
@@ -190,6 +192,9 @@ bool SharedBus::adopt(void* p) {
 void SharedBus::close() {
     release();
     if (reg) { unmapRegion(reg, sizeof(Region)); reg = nullptr; }
+#ifdef _WIN32
+    if (osHandle) { ::CloseHandle(osHandle); osHandle = nullptr; }
+#endif
     be = Backend::None;
 }
 

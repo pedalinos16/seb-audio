@@ -24,5 +24,6 @@ private:
         float L[kSize], R[kSize];
     };
     Shared* sh = nullptr; int fd = -1;
+    void* handle = nullptr;   // Windows: mapping handle, kept open while mapped (the name lives only as long as a handle)
 };
 }

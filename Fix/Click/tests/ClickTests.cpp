@@ -10,7 +10,14 @@ using namespace fixclick;
 namespace {
 constexpr double fs = 48000;
 std::mt19937 rng(11);
-double U(double a, double b) { return std::uniform_real_distribution<double>(a, b)(rng); }
+// uniform in [a, b) from two 32-bit draws, as libstdc++'s uniform_real_distribution computes it: the same test signals on
+// every platform (std::uniform_real_distribution is implementation-defined; MSVC gave other signals)
+double U(double a, double b) {
+    const double lo = double(rng()), hi = double(rng());
+    double c = (lo + hi * 4294967296.0) / 18446744073709551616.0;
+    if (c >= 1.0) c = std::nextafter(1.0, 0.0);
+    return a + (b - a) * c;
+}
 
 std::vector<double> music(int n) {   // chords + bass + soft noise
     std::vector<double> x(static_cast<size_t>(n));
@@ -41,8 +48,10 @@ std::vector<double> drums(int n) {
     std::vector<double> x(static_cast<size_t>(n));
     for (int i = 0; i < n; ++i) {
         const double t = i / fs, tk = std::fmod(t, 0.5), ts = std::fmod(t + 0.25, 1.0), th = std::fmod(t, 0.125);
+        // one draw per statement: the order of two calls inside one expression differs between compilers
+        const double snare = ts < 0.2 ? U(-1, 1) : 0.0, hiss = U(-1, 1);
         x[size_t(i)] = 0.6 * std::exp(-tk * 18) * std::sin(2 * std::numbers::pi * (50 * tk + 3 * (1 - std::exp(-tk * 40))))
-                       + (ts < 0.2 ? 0.35 * std::exp(-ts * 25) * U(-1, 1) : 0.0) + 0.08 * std::exp(-th * 80) * U(-1, 1);
+                       + 0.35 * std::exp(-ts * 25) * snare + 0.08 * std::exp(-th * 80) * hiss;
     }
     return x;
 }
@@ -53,7 +62,8 @@ std::vector<Click> addClicks(std::vector<double>& x, int count, double amp0, dou
         const int pos = int(U(0.3 * fs, n - 0.3 * fs)), len = int(U(len0, len1 + 1));
         if (gate && std::abs((*gate)[size_t(pos)]) < 0.003) continue;   // mouth clicks happen while talking
         bool clash = false; for (auto& c : cl) if (std::abs(c.pos - pos) < 0.05 * fs) clash = true; if (clash) continue;
-        const double amp = U(amp0, amp1) * (U(0, 1) < 0.5 ? -1 : 1); double prev = 0;
+        const double mag = U(amp0, amp1), sign = U(0, 1) < 0.5 ? -1 : 1;   // fixed order of the two draws (see above)
+        const double amp = mag * sign; double prev = 0;
         for (int i = 0; i < len; ++i) {
             double v = amp * std::exp(-3.0 * i / len) * (i == 0 ? 1.0 : U(-1, 1));
             if (highpass) { const double h = v - prev; prev = v; v = h; }

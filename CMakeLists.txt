@@ -18,6 +18,9 @@ if(MSVC)
   # M_PI & co. from <cmath>, UTF-8 sources and string literals, large JUCE translation units
   add_compile_definitions(_USE_MATH_DEFINES)
   add_compile_options(/utf-8 /bigobj)
+  # executables (tests, tools) get a 16 MB main-thread stack like macOS / Linux (Windows default: 1 MB); the tests keep
+  # whole plug-in processors on the stack. Plug-ins (DLLs) are not affected: the host creates them on the heap.
+  add_link_options($<$<STREQUAL:$<TARGET_PROPERTY:TYPE>,EXECUTABLE>:/STACK:16777216>)
 endif()
 
 set(CMAKE_CXX_STANDARD 20)

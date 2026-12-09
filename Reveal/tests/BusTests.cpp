@@ -20,10 +20,19 @@
  #include <windows.h>
  #include <cstdlib>
 #else
+ #include <fcntl.h>
  #include <signal.h>
+ #include <spawn.h>
  #include <sys/mman.h>
+ #include <sys/stat.h>
  #include <sys/wait.h>
  #include <unistd.h>
+ #include <climits>
+ #include <cstdlib>
+ #if defined(__APPLE__)
+  #include <mach-o/dyld.h>
+ #endif
+extern char** environ;
 #endif
 
 using namespace maskcore;
@@ -115,14 +124,16 @@ TEST_CASE("bus: region naming, both backends, registration and info", "[bus]") {
 
 TEST_CASE("bus: 32 instances in one process (threads): no torn frames, all registered", "[bus][inprocess]") {
     const auto g = testGroup("inproc"); unlinkGroup(g);
-    std::vector<std::thread> th; std::atomic<int> ready { 0 };
-    for (int i = 0; i < 32; ++i) th.emplace_back([&, i] { writer(g, i + 1, 600, 0, 0, false, &ready); });
+    std::vector<std::thread> th; std::atomic<int> ready { 0 }, finished { 0 };
+    for (int i = 0; i < 32; ++i) th.emplace_back([&, i] { writer(g, i + 1, 600, 0, 0, false, &ready); finished.fetch_add(1); });
     SharedBus r; REQUIRE(r.open(g));
     while (ready.load() < 32) std::this_thread::sleep_for(std::chrono::milliseconds(1));
     InstanceInfo inf[kSlots]; uint64_t cursor[kSlots] {}; std::vector<FrameCopy> buf(64);
     int64_t got = 0, torn = 0; int maxListed = 0;
     const auto t0 = std::chrono::steady_clock::now();
-    while (std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(400)) {
+    // read while the writers run (not for a fixed wall-clock time: on a slow machine 32 threads write fewer frames in a
+    // given time); the deadline only ends a hang
+    while (finished.load() < 32 && std::chrono::steady_clock::now() - t0 < std::chrono::seconds(60)) {
         const int n = r.list(inf, kSlots);
         maxListed = std::max(maxListed, n);
         for (int k = 0; k < n; ++k) {
@@ -138,10 +149,15 @@ TEST_CASE("bus: 32 instances in one process (threads): no torn frames, all regis
     r.close(); unlinkGroup(g);
 }
 
-// Writer processes for the multi-process test. POSIX: fork() and a transport in anonymous shared memory. Windows has no
-// fork(): the test starts this executable again with the hidden test case "bus child writer" (parameters in an
-// environment variable) and keeps the transport in a named file mapping.
+// Writer processes for the multi-process test: the test starts this executable again with the hidden test case
+// "bus child writer" (parameters in an environment variable); the transport lives in named shared memory. A fresh process
+// on every platform: fork() without exec in this multi-threaded test program could leave a child stuck on a lock that
+// another thread held at the fork (seen on macOS as a test that hung until the ctest timeout).
 namespace {
+constexpr int kChildWaitSeconds = 60;   // a writer that has not ended by then is killed and the test fails
+std::string childSpec(const std::string& group, int instance, int64_t pdcOffset, bool untilKilled, const std::string& map) {
+    return group + "|" + std::to_string(instance) + "|" + std::to_string(pdcOffset) + "|" + (untilKilled ? "1" : "0") + "|" + map;
+}
 #ifdef _WIN32
 struct SharedTransport {
     HANDLE map = nullptr; Transport* tr = nullptr; std::string name;
@@ -155,11 +171,18 @@ struct SharedTransport {
     }
     ~SharedTransport() { if (tr) ::UnmapViewOfFile(tr); if (map) ::CloseHandle(map); }
 };
+Transport* openTransport(const std::string& name) {
+    HANDLE map = ::OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, name.c_str());
+    if (!map) return nullptr;
+    void* p = ::MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Transport));
+    ::CloseHandle(map);   // the view keeps the mapping alive
+    return static_cast<Transport*>(p);
+}
+void closeTransport(Transport* tr) { if (tr) ::UnmapViewOfFile(tr); }
 using Child = HANDLE;
 Child spawnWriter(const std::string& group, int instance, int64_t pdcOffset, const SharedTransport& t, bool untilKilled) {
     char exe[MAX_PATH] {}; ::GetModuleFileNameA(nullptr, exe, MAX_PATH);
-    const std::string spec = group + "|" + std::to_string(instance) + "|" + std::to_string(pdcOffset) + "|" + (untilKilled ? "1" : "0") + "|" + t.name;
-    _putenv_s("REVEAL_BUS_CHILD", spec.c_str());   // inherited by the child
+    _putenv_s("REVEAL_BUS_CHILD", childSpec(group, instance, pdcOffset, untilKilled, t.name).c_str());   // inherited by the child
     std::string cmd = std::string("\"") + exe + "\" \"bus child writer\"";
     STARTUPINFOA si {}; si.cb = sizeof si; PROCESS_INFORMATION pi {};
     const BOOL ok = ::CreateProcessA(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi);
@@ -170,30 +193,73 @@ Child spawnWriter(const std::string& group, int instance, int64_t pdcOffset, con
 }
 bool spawned(Child c) { return c != nullptr; }
 void killChild(Child c) { ::TerminateProcess(c, 9); ::WaitForSingleObject(c, INFINITE); }   // handle stays open: pid not reused
-void waitChild(Child c) { ::WaitForSingleObject(c, INFINITE); ::CloseHandle(c); }
+bool waitChild(Child c) {   // false: the writer did not end in time (killed)
+    const bool ended = ::WaitForSingleObject(c, DWORD(kChildWaitSeconds) * 1000) == WAIT_OBJECT_0;
+    if (!ended) { ::TerminateProcess(c, 9); ::WaitForSingleObject(c, INFINITE); }
+    ::CloseHandle(c);
+    return ended;
+}
 #else
 struct SharedTransport {
-    Transport* tr = nullptr;
+    Transport* tr = nullptr; std::string name;
     bool create() {
-        void* mem = ::mmap(nullptr, sizeof(Transport), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+        name = "/rvtt_" + std::to_string(currentPid());
+        ::shm_unlink(name.c_str());
+        const int fd = ::shm_open(name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600);
+        if (fd < 0) return false;
+        void* mem = ::ftruncate(fd, off_t(sizeof(Transport))) == 0
+            ? ::mmap(nullptr, sizeof(Transport), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0) : MAP_FAILED;
+        ::close(fd);
         tr = mem != MAP_FAILED ? new (mem) Transport : nullptr;
         return tr != nullptr;
     }
-    ~SharedTransport() { if (tr) ::munmap(tr, sizeof(Transport)); }
+    ~SharedTransport() { if (tr) ::munmap(tr, sizeof(Transport)); if (!name.empty()) ::shm_unlink(name.c_str()); }
 };
+Transport* openTransport(const std::string& name) {
+    const int fd = ::shm_open(name.c_str(), O_RDWR, 0600);
+    if (fd < 0) return nullptr;
+    void* mem = ::mmap(nullptr, sizeof(Transport), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    ::close(fd);
+    return mem != MAP_FAILED ? static_cast<Transport*>(mem) : nullptr;
+}
+void closeTransport(Transport* tr) { if (tr) ::munmap(tr, sizeof(Transport)); }
+std::string executablePath() {
+#if defined(__APPLE__)
+    char b[PATH_MAX] {}; uint32_t n = sizeof b;
+    if (_NSGetExecutablePath(b, &n) != 0) return {};
+    char r[PATH_MAX] {}; return ::realpath(b, r) ? std::string(r) : std::string(b);
+#else
+    char b[PATH_MAX] {}; const ssize_t n = ::readlink("/proc/self/exe", b, sizeof b - 1);
+    return n > 0 ? std::string(b, size_t(n)) : std::string();
+#endif
+}
 using Child = pid_t;
 Child spawnWriter(const std::string& group, int instance, int64_t pdcOffset, const SharedTransport& t, bool untilKilled) {
-    const pid_t pid = ::fork();
-    if (pid == 0) { lockstepWriter(group, instance, pdcOffset, t.tr, untilKilled); ::_exit(0); }
-    return pid;
+    const std::string exe = executablePath();
+    if (exe.empty()) return -1;
+    std::vector<std::string> env;
+    for (char** e = environ; *e; ++e) if (std::string(*e).rfind("REVEAL_BUS_CHILD=", 0) != 0) env.emplace_back(*e);
+    env.push_back("REVEAL_BUS_CHILD=" + childSpec(group, instance, pdcOffset, untilKilled, t.name));
+    std::vector<char*> envp; for (auto& x : env) envp.push_back(x.data()); envp.push_back(nullptr);
+    std::string a0 = exe, a1 = "bus child writer";
+    char* argv[] = { a0.data(), a1.data(), nullptr };
+    pid_t pid = -1;
+    return ::posix_spawn(&pid, exe.c_str(), nullptr, nullptr, argv, envp.data()) == 0 ? pid : -1;
 }
-bool spawned(Child c) { return c >= 0; }
+bool spawned(Child c) { return c > 0; }
 void killChild(Child c) { ::kill(c, SIGKILL); ::waitpid(c, nullptr, 0); }
-void waitChild(Child c) { ::waitpid(c, nullptr, 0); }
+bool waitChild(Child c) {   // false: the writer did not end in time (killed)
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(kChildWaitSeconds);
+    while (std::chrono::steady_clock::now() < end) {
+        if (::waitpid(c, nullptr, WNOHANG) == c) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    killChild(c);
+    return false;
+}
 #endif
 } // namespace
 
-#ifdef _WIN32
 // child side of spawnWriter (runs only when the multi-process test starts it)
 TEST_CASE("bus child writer", "[.buschild]") {
     const char* spec = std::getenv("REVEAL_BUS_CHILD");
@@ -202,14 +268,11 @@ TEST_CASE("bus child writer", "[.buschild]") {
     for (const char* c = spec; *c; ++c) { if (*c == '|') { f.push_back(cur); cur.clear(); } else cur += *c; }
     f.push_back(cur);
     REQUIRE(f.size() == 5);
-    HANDLE map = ::OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, f[4].c_str());
-    REQUIRE(map != nullptr);
-    auto* tr = static_cast<Transport*>(::MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(Transport)));
+    Transport* tr = openTransport(f[4]);
     REQUIRE(tr != nullptr);
     lockstepWriter(f[0], std::stoi(f[1]), std::stoll(f[2]), tr, f[3] == "1");
-    ::UnmapViewOfFile(tr); ::CloseHandle(map);
+    closeTransport(tr);
 }
-#endif
 
 TEST_CASE("bus: separate processes (out-of-process hosting), alignment with PDC offsets, dead-instance clean-up", "[bus][multiprocess]") {
     const auto g = testGroup("multi"); unlinkGroup(g);
@@ -222,6 +285,9 @@ TEST_CASE("bus: separate processes (out-of-process hosting), alignment with PDC 
     // instance 4 runs until it is killed
     const int64_t pdc[4] = { 0, kPdc, 0, 0 };
     std::vector<Child> kids;
+    // if a REQUIRE ends the test early: stop and kill the writers, so no child keeps running (and holding ctest's pipe)
+    struct KidGuard { std::vector<Child>& k; Transport* t; bool done = false;
+                      ~KidGuard() { if (done) return; t->stop.store(1); for (auto c : k) killChild(c); } } guard { kids, tr };
     for (int i = 0; i < 4; ++i) {
         const Child c = spawnWriter(g, i + 1, pdc[i], shared, i == 3);
         REQUIRE(spawned(c));
@@ -290,7 +356,8 @@ TEST_CASE("bus: separate processes (out-of-process hosting), alignment with PDC 
     bool stillListed = false; const int n2 = r.list(inf, kSlots);
     for (int k = 0; k < n2; ++k) stillListed |= inf[k].name == "Track 4";
     CHECK(!stillListed);
-    for (size_t i = 0; i < 3; ++i) waitChild(kids[i]);
+    for (size_t i = 0; i < 3; ++i) CHECK(waitChild(kids[i]));   // writers 1-3 end on their own
+    guard.done = true;
     // all writers ended normally -> their slots are free again
     CHECK(r.list(inf, kSlots) == 0);
     r.close(); unlinkGroup(g);

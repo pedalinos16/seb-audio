@@ -157,6 +157,7 @@ public:
 private:
     bool adopt(void* mapped);   // checks / initialises a freshly mapped region (unmaps it on failure)
     Region* reg = nullptr;
+    void* osHandle = nullptr;   // Windows: the mapping handle, kept open while mapped (the name lives only as long as a handle)
     Backend be = Backend::None;
     std::string where;
     int mine = -1; uint64_t tok = 0;
